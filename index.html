@@ -363,6 +363,9 @@ details.seksjon:not([open])>summary h2{font-size:17px}
 .mptall>div{display:flex;flex-direction:column;gap:2px}
 .mptall .big{font-size:20px;font-weight:700;align-self:flex-start}
 .mptall .lab{font-size:12px;color:var(--muted)}
+.lrow-det>summary::-webkit-details-marker{display:none}
+.lrow-det{border-bottom:1px solid var(--line)}
+.lrow-det>summary.lrow{border-bottom:0}
 .posstatus{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px}
 /* Kortvisning: brede tabeller som ikke får plass blir ett kort per rad, med kolonnenavnet foran hver verdi */
 .tbl.kort{min-width:0}
@@ -925,7 +928,7 @@ const feed = () => S.feeds[S.feedIdx] || null;
 /* ---------- navigasjon ---------- */
 const VIEWS = ["idag","helse","finans","marked","nyheter","verktoy","laering","rapport","notater","sok"];
 // Gamle navn (lenker, varsler, lagret fane) peker til sin plass i de nye fanene.
-const ALIAS = {trading: ["finans", "pos"], kokk: ["verktoy", "kokk"], gitar: ["verktoy", "gitar"], uke: ["rapport", "uke"], beslutning: ["verktoy", "beslutning"]};
+const ALIAS = {trading: ["finans", "pos"], kokk: ["verktoy", "kokk"], gitar: ["verktoy", "gitar"], uke: ["rapport", "uke"], beslutning: ["verktoy", "beslutning"], retning: ["verktoy", "retning"]};
 const inV = n => S.view === n || (ALIAS[n] && S.view === ALIAS[n][0]);
 function go(v){ if (ALIAS[v]) { const [vw, sub] = ALIAS[v]; if (vw === "verktoy") S.vkSub = sub; if (vw === "rapport") S.rapSub = sub; if (vw === "finans") { S.finSub = sub; store.set("mp.fsub", sub); } v = vw; }
   if (!VIEWS.includes(v)) v = "idag"; S.view = v; try { history.replaceState(null, "", "#" + v); } catch {} store.set("mp.view", v);
@@ -1048,7 +1051,7 @@ function varselPanel(){
         <label class="lbl" for="vtkveld" style="flex:1;min-width:120px">Kveld<input id="vtkveld" class="txt" type="time" value="${esc(inn.kveld_tid || "21:00")}"></label>
       </div>
       <div class="stack" style="gap:4px"><span class="muted" style="font-size:13px">Hva varselet kan nevne</span>
-        ${bryter("helse", "Nye studier")}${bryter("trading", "Selskapssaker, risiko og logging")}${bryter("marked", "Markedspuls")}${bryter("uke", "Ukesdebrief")}</div>
+        ${bryter("helse", "Nye studier")}${bryter("trading", "Selskapssaker, risiko og logging")}${bryter("marked", "Markedspuls")}${bryter("uke", "Ukesdebrief")}${bryter("retning", "Retning: Koe-dagen, fredagsblokk, arket og kvartal")}</div>
       <div><button class="btn small primary" id="varsellagre">Lagre innstillinger</button></div>
       <p class="muted" style="font-size:12px">Tiden styrer når kjøringen sender. Du kan endre den når som helst. Hver enhet du vil ha varsel på må slås på for seg.</p>
     </div></details>`;
@@ -1113,6 +1116,7 @@ function vToday(){
     <button class="tile" data-go="nyheter"><span class="big tnum">${w ? w.items.length : "–"}</span><span class="lab">nyhetssaker</span></button>
     <button class="tile" data-go="laering"><span class="big tnum">${S.Lloaded.geo || S.Lloaded.hist ? dueCount("geo") + dueCount("hist") + dueCount("own") + dueCount("vg3") : "–"}</span><span class="lab">kort i dag</span></button>
   </div>
+  ${retningKort()}
   ${marketPulse()}
   ${kalCard()}
   ${dagsformCard()}
@@ -1645,7 +1649,7 @@ function scRad(x){
    Alt her viser tall som koden har regnet ut i kjøringen. Appen regner ikke om noe,
    med ett unntak: planBeregn, som har samme aritmetikk som tools/handelsplan.py og
    krysstestes mot den (tools/tester/test_plan_krysstest.cjs). Ingenting her er råd. */
-const NY = {indeksbredde: null, bransje: null, friskhet: null, backup: null, skjemafeil: null, brief: null, cot: null, norsk: null, strom: [], hendelser: null, pivot: null, innsider: null, markedsbilde: null, bredde: null, sentiment: null, iv: null, kelly: null, longevity: null, bioalder: null, merk: [], merkAnalyse: null,
+const NY = {retArk: [], retGjennomgang: [], vedlikehold: [], vedLogg: [], koedag: [], koeSvar: [], premortem: [], kvartal: [], indeksbredde: null, bransje: null, friskhet: null, backup: null, skjemafeil: null, brief: null, cot: null, norsk: null, strom: [], hendelser: null, pivot: null, innsider: null, markedsbilde: null, bredde: null, sentiment: null, iv: null, kelly: null, longevity: null, bioalder: null, merk: [], merkAnalyse: null,
   plan: null, planer: [], labb: [], beslutning: [], sporsmal: [], varsel: [], vo2: [], soner: [], akt: [], sig: null, planNy: false, ventSvar: null};
 const nTall = (v, d = 1) => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("nb-NO", {maximumFractionDigits: d, minimumFractionDigits: 0});
 const kortDato = s => s ? String(s).slice(8, 10) + "." + String(s).slice(5, 7) + "." : "–";
@@ -1667,6 +1671,11 @@ function nyAbonner(db){
   on("markedsbilde", a => { NY.markedsbilde = senest(a)[0] || null; }, () => S.view === "marked" || S.view === "idag");
   on("bredde", a => { NY.bredde = senest(a)[0] || null; }, () => S.view === "marked" || S.view === "idag" || (S.view === "finans" && S.finSub === "pos"));
   on("indeksbredde", a => { NY.indeksbredde = senest(a)[0] || null; }, () => S.view === "marked" || S.view === "idag" || (S.view === "finans" && S.finSub === "pos"));
+  const retVis = () => (S.view === "verktoy" && S.vkSub === "retning") || S.view === "idag";
+  on("retning-ark", a => { NY.retArk = a; }, retVis); on("retning-gjennomgang", a => { NY.retGjennomgang = a; }, retVis);
+  on("vedlikehold", a => { NY.vedlikehold = a; }, retVis); on("vedlikehold-logg", a => { NY.vedLogg = a; }, retVis);
+  on("koedag", a => { NY.koedag = a; }, retVis); on("koedag-svar", a => { NY.koeSvar = a; }, () => S.view === "verktoy" && S.vkSub === "retning");
+  on("premortem", a => { NY.premortem = a; }, () => S.view === "verktoy" && S.vkSub === "retning"); on("kvartal", a => { NY.kvartal = a; }, retVis);
   on("bransjebredde", a => { NY.bransje = senest(a)[0] || null; }, () => S.view === "marked" && S.mSub === "bredde");
   on("iv", a => { NY.iv = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "pos");
   on("kelly", a => { NY.kelly = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "pos");
@@ -1881,6 +1890,7 @@ const PALETT = [
   ["Marked: indekser, sektorer og intern styrke", () => { S.mSub = "bredde"; S.bSub = "indekser"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "indekser"); go("marked"); }],
   ["Marked: bransjebredde siden 1926", () => { S.mSub = "bredde"; S.bSub = "historikk"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "historikk"); go("marked"); }], ["Marked: makro og kontekst", () => { S.mSub = "makro"; store.set("mp.msub", "makro"); go("marked"); }], ["Marked: roadmaps", () => { S.mSub = "roadmap"; store.set("mp.msub", "roadmap"); go("marked"); }],
   ["Posisjoner og handelsplan", () => go("trading")], ["Beslutningslogg", () => { S.vkSub = "beslutning"; store.set("mp.vksub", "beslutning"); go("verktoy"); }],
+  ...[["ark", "Arket"], ["vedlikehold", "Vedlikehold og fredagsblokk"], ["koe", "Koe-dagen"], ["premortem", "Pre-mortem"], ["kvartal", "Kvartalsgjennomgang"]].map(([k, l]) => ["Retning: " + l.toLowerCase(), () => { S.retSub = k; store.set("mp.retsub", k); S.vkSub = "retning"; store.set("mp.vksub", "retning"); go("verktoy"); }]),
   ["Hurtigfangst (ny innboks-oppføring)", () => { go("notater"); N.open = null; N.importing = false; N.capturing = true; render(); }],
   ["Spør dataene dine", () => { go("idag"); setTimeout(() => $("#sporin")?.focus(), 80); }], ["Rapport", () => go("rapport")], ["Læring", () => go("laering")], ["Nyheter", () => go("nyheter")], ["Mine posisjoner", () => go("finans")], ["Søk", () => go("sok")]];
 function palettApne(){
@@ -1909,6 +1919,13 @@ async function nyInnsending(f){
   if (f.id === "labbform") { await lagreLabb(); f.reset(); return true; }
   if (f.id === "planform") { await lagrePlan(); return true; }
   if (f.id === "beslform") { await lagreBeslutning(); f.reset(); return true; }
+  if (f.id === "arkform") { await lagreArk(); return true; }
+  if (f.id === "vedform") { await retNyePunkter(); f.reset(); return true; }
+  if (f.id === "koeform") { await retPlanleggKoe(); return true; }
+  if (f.id === "pmform") { await retLagrePremortem(); return true; }
+  if (f.id === "kvform") { await retLagreKvartal(); return true; }
+  if (f.classList.contains("koesvar")) { await retLagreSvar(f); return true; }
+  if (f.classList.contains("vedendre")) { const fd = new FormData(f); await retEndrePunkt(f.dataset.vid, {navn: String(fd.get("navn") || "").trim().slice(0, 120), liste: fd.get("liste"), frekvens: fd.get("frekvens"), dose: String(fd.get("dose") || "").trim()}); toast("Lagret"); return true; }
   return false;
 }
 /* --- Sentiment, IV, Kelly, longevity, biologisk alder og merkinger. Tallene regnes i Actions og vises som de er --- */
@@ -2274,11 +2291,321 @@ function egneSonerPanel(){
     <p class="muted" style="font-size:12px;margin:0">Samme soneregler som i Bredde og soner. Sektor vises bare for aksjer i S&P 500, 400 eller 600, med andelen i sektoren over 50-dagssnittet.</p></div>`;
 }
 
+/*RETNING-START*/
+/* Retning: ren logikk uten DOM. Samme kode brukes av appen og av tools/retning.js (varslene i Actions),
+   som leser denne blokken fra src/morgenpuls.html. Da kan de to aldri regne forfall eller Koe-tider ulikt. */
+const RET_FREKV = {uke: 7, maaned: 30, kvartal: 91, aar: 365};
+const RET_FREKV_NAVN = {uke: "Hver uke", maaned: "Hver måned", kvartal: "Hvert kvartal", aar: "Hvert år"};
+const RET_OMRAADER = ["Kropp og helse", "Relasjoner", "Jobb", "Ferdigheter", "Hjem og ting", "Økonomi", "Systemer og verktøy", "Annet"];
+// Spørsmålene til Koe-dagen. Skrevet for appen, i ånden av protokollen: de spør etter det du unngår og hva atferden din sier.
+const RET_SPORSMAL = [
+  "Hva unngår jeg akkurat nå?",
+  "Hvis noen så de siste to timene, hva ville de trodd at jeg vil ha ut av livet?",
+  "Gjør jeg dette fordi jeg vil, eller for å slippe noe?",
+  "Hva ville personen jeg vil bli, gjort de neste 30 minuttene?",
+  "Hvilken del av anti-visjonen kjente jeg igjen i dag?",
+  "Hva er jeg redd for at andre skal tenke om meg?",
+  "Hvilken unnskyldning har jeg brukt mest denne uka?",
+  "Hva ville jeg sluttet med hvis ingen la merke til det?",
+  "Hva tolererer jeg som jeg egentlig ikke aksepterer?",
+  "Når føltes dagen i dag mest som meg?"
+];
+const RET_MORGEN = [
+  ["tolerer", "Hva tolererer du, og hva klager du på? Skriv alt, uten å rette på det."],
+  ["anti5", "Anti-visjon: beskriv en vanlig tirsdag om 5 år og om 10 år hvis ingenting endrer seg."],
+  ["visjon3", "Visjon: beskriv en vanlig tirsdag om 3 år slik du vil at den skal være."]
+];
+const RET_KVELD = [
+  ["anti", "Anti-visjonen i én setning"], ["visjon", "Visjonen i én setning"],
+  ["aar", "Mål for ett år"], ["mnd", "Prosjekt for neste måned"], ["imorgen", "Det viktigste i morgen"]
+];
+function retPlussDager(d, n){ const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+function retDagerMellom(a, b){ return Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 864e5); }
+/* Forfall for ett vedlikeholdspunkt: aldri gjort er forfalt, ellers når siste gang pluss frekvensen er nådd. */
+function retForfall(punkt, logg, idag){
+  const dager = RET_FREKV[punkt.frekvens] || 7;
+  const sist = (logg || []).filter(x => x.punkt === punkt.id && x.dag <= idag).map(x => x.dag).sort().pop() || null;
+  const neste = sist ? retPlussDager(sist, dager) : idag;
+  return {sist, neste, igjen: retDagerMellom(idag, neste), forfalt: !sist || neste <= idag};
+}
+/* Fredagsblokken: aktive punkter på vedlikeholdslisten, forfalte først, gruppert per frekvens. */
+function retFredag(punkter, logg, idag){
+  const aktive = (punkter || []).filter(p => p.liste === "vedlikehold" && !p.arkivert);
+  const rader = aktive.map(p => ({...p, ...retForfall(p, logg, idag)}));
+  const grupper = {};
+  for (const k of Object.keys(RET_FREKV)) grupper[k] = rader.filter(r => (r.frekvens || "uke") === k).sort((a, b) => (b.forfalt - a.forfalt) || String(a.neste).localeCompare(String(b.neste)));
+  return {grupper, forfalt: rader.filter(r => r.forfalt).length, aktive: rader.length};
+}
+/* Døde punkter: på vedlikeholdslisten, men ikke gjort på 90 dager. Kandidater til å få råtne. */
+function retDode(punkter, logg, idag){
+  return (punkter || []).filter(p => p.liste === "vedlikehold" && !p.arkivert).filter(p => {
+    const sist = (logg || []).filter(x => x.punkt === p.id).map(x => x.dag).sort().pop();
+    return sist ? retDagerMellom(sist, idag) > 90 : retDagerMellom(String(p.opprettet || idag).slice(0, 10), idag) > 90;
+  });
+}
+/* Forutsigbar tilfeldighet: samme dag gir samme plan, så appen og Actions er enige uten å snakke sammen. */
+function retTilfeldig(frø){ let h = 2166136261; for (const c of String(frø)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const retHHMM = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+/* Seks påminnelser mellom 09:30 og 19:30, minst 75 minutter mellom hver, pluss morgen- og kveldsøkt. */
+function retKoePlan(dag, frø = ""){
+  const r = retTilfeldig(dag + "|" + frø), fra = 9 * 60 + 30, til = 19 * 60 + 30, gap = 75, n = 6;
+  const slakk = til - fra - gap * (n - 1), kutt = Array.from({length: n}, () => Math.floor(r() * (slakk + 1))).sort((a, b) => a - b);
+  const tider = kutt.map((k, i) => fra + k + i * gap).map(m => retHHMM(Math.round(m / 5) * 5));
+  const spm = RET_SPORSMAL.slice(); for (let i = spm.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spm[i], spm[j]] = [spm[j], spm[i]]; }
+  return {dag, morgen: "08:00", kveld: "20:30", paaminnelser: tider.map((t, i) => ({nr: i + 1, tid: t, sporsmal: spm[i]}))};
+}
+/* Hvilke påminnelser skal sendes nå: tiden er passert, ikke over 90 minutter siden, og ikke sendt før. */
+function retTilSending(plan, sendt, naa){
+  const m = s => { const [t, mm] = String(s).split(":").map(Number); return t * 60 + mm; }, nm = m(naa), ut = [];
+  const alle = [{nr: "morgen", tid: plan.morgen, tittel: "Koe-dagen: morgenøkta", tekst: "15 til 30 minutter: hva du tolererer, anti-visjonen og visjonen."},
+    ...plan.paaminnelser.map(p => ({nr: p.nr, tid: p.tid, tittel: "Spørsmål " + p.nr + " av " + plan.paaminnelser.length, tekst: p.sporsmal})),
+    {nr: "kveld", tid: plan.kveld, tittel: "Koe-dagen: kveldsøkta", tekst: "To setninger, så mål for ett år, en måned og i morgen."}];
+  for (const p of alle) if (m(p.tid) <= nm && nm - m(p.tid) <= 90 && !(sendt || []).includes(String(p.nr))) ut.push(p);
+  return ut;
+}
+/* Månedlig gjennomgang av arket: 30 dager etter siste versjon eller siste gjennomgang. */
+function retArkForfall(ark, gjennomganger, idag){
+  const siste = [ark?.dag, ...(gjennomganger || []).map(g => g.dag)].filter(Boolean).sort().pop();
+  if (!siste) return null;
+  const neste = retPlussDager(siste, 30);
+  return {siste, neste, forfalt: neste <= idag};
+}
+function retKvartal(d){ return d.slice(0, 4) + "-K" + (Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1); }
+/*RETNING-END*/
+
+/* ---------- Retning: arket, vedlikehold, Koe-dagen, pre-mortem og kvartal ----------
+   Bygger på Dan Koe (endagsprotokollen og ett ark) og JA Westenberg (alt forfaller uten vedlikehold).
+   Lagring: arket, avkrysninger, svar, gjennomganger og pre-mortem er nye filer som aldri skrives over.
+   Et vedlikeholdspunkt er ett dokument som kan endres; å slette det betyr å arkivere det. */
+const RFANER = [["ark", "Arket"], ["vedlikehold", "Vedlikehold"], ["koe", "Koe-dagen"], ["premortem", "Pre-mortem"], ["kvartal", "Kvartal"]];
+const retId = () => osloDate() + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const retSisteArk = () => NY.retArk.slice().sort((a, b) => String(a.opprettet).localeCompare(String(b.opprettet))).pop() || null;
+const retLinjer = v => String(v || "").split("\n").map(x => x.trim()).filter(Boolean);
+function vRetning(){
+  const v = RFANER.some(x => x[0] === S.retSub) ? S.retSub : "ark";
+  const faner = `<div class="subtabs" role="tablist" aria-label="Retning">${RFANER.map(([k, l]) => `<button class="btn small ${v === k ? "primary" : "ghost"}" data-retsub="${k}" role="tab" aria-selected="${v === k}">${l}</button>`).join("")}</div>`;
+  if (!S.db) return faner + `<div class="empty"><b>Lagring er ikke tilgjengelig i denne visningen.</b></div>`;
+  const kropp = v === "vedlikehold" ? retVedlikehold() : v === "koe" ? retKoe() : v === "premortem" ? retPremortem() : v === "kvartal" ? retKvartalVis() : retArkVis();
+  return `<div class="stack">${faner}${kropp}</div>`;
+}
+
+/* --- Arket: seks deler på ett ark, ny versjon hver gang, gjennomgås månedlig --- */
+function retArkVis(){
+  const a = retSisteArk(), idag = osloDate(), f = retArkForfall(a, NY.retGjennomgang, idag);
+  const utkast = S.retUtkast || {};
+  const verdi = k => esc(utkast[k] ?? (Array.isArray(a?.[k]) ? a[k].join("\n") : a?.[k] ?? ""));
+  const del = (tittel, innhold, klasse = "") => `<div class="stack" style="gap:2px"><div class="eyebrow">${tittel}</div><div class="${klasse}" style="font-size:15px">${innhold}</div></div>`;
+  const liste = l => (l || []).length ? `<ul style="margin:0;padding-left:18px">${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<span class="muted">–</span>`;
+  const arket = a ? `<div class="panel stack"><div class="spread"><h2>Arket</h2><span class="muted tnum" style="font-size:12px">versjon ${esc(kortDato(a.dag))}</span></div>
+      ${f ? `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="mac ${f.forfalt ? "y" : "n"}">${f.forfalt ? "Månedsgjennomgang forfalt" : "Neste gjennomgang " + esc(kortDato(f.neste))}</span>
+        ${f.forfalt ? `<button class="btn small" id="ret-gjennomgatt">Gjennomgått, ingen endring</button>` : ""}</div>` : ""}
+      ${del("Anti-visjon", esc(a.anti_visjon || "–"), "warn")}
+      ${del("Visjon", `<b>${esc(a.visjon || "–")}</b>`)}
+      ${del("Mål for ett år", esc(a.mal_aar || "–"))}
+      ${del("Prosjekt denne måneden", esc(a.prosjekt_mnd || "–"))}
+      ${del("Daglige løft", liste(a.daglige_loft))}
+      ${del("Begrensninger", liste(a.begrensninger))}
+      <p class="muted" style="font-size:12px;margin:0">Les gjennom en gang i måneden: stemmer visjonen fortsatt, og ble prosjektet gjort? Endrer du noe, lagres en ny versjon. De gamle står.</p></div>`
+    : `<div class="panel stack"><h2>Arket</h2><p style="margin:0">Ingen versjon ennå. Den enkleste veien er Koe-dagen: kveldsøkta gir de to setningene og målene, og knappen der fyller ut skjemaet under.</p></div>`;
+  const skjema = `<details class="panel" ${a ? "" : "open"} id="ret-arkdet"><summary style="cursor:pointer"><b>${a ? "Ny versjon av arket" : "Skriv arket"}</b></summary>
+    <form id="arkform" class="stack" style="margin-top:10px">
+      <label class="lbl">Anti-visjon i én setning<textarea id="ra-anti" class="txt" rows="2" maxlength="400" placeholder="Livet jeg ikke vil ende opp i">${verdi("anti_visjon")}</textarea></label>
+      <label class="lbl">Visjon i én setning<textarea id="ra-visjon" class="txt" rows="2" maxlength="400" placeholder="Livet jeg bygger mot">${verdi("visjon")}</textarea></label>
+      <label class="lbl">Mål for ett år<input id="ra-aar" class="txt" maxlength="300" value="${verdi("mal_aar")}"></label>
+      <label class="lbl">Prosjekt for neste måned<input id="ra-mnd" class="txt" maxlength="300" value="${verdi("prosjekt_mnd")}"></label>
+      <label class="lbl">Daglige løft, ett per linje<textarea id="ra-loft" class="txt" rows="3" maxlength="600" placeholder="Små handlinger hver dag som flytter deg mot visjonen">${verdi("daglige_loft")}</textarea></label>
+      <label class="lbl">Begrensninger, én per linje<textarea id="ra-begr" class="txt" rows="3" maxlength="600" placeholder="Det du ikke gjør, selv om det frister">${verdi("begrensninger")}</textarea></label>
+      <div class="row"><button class="btn primary small" type="submit">Lagre som ny versjon</button></div></form></details>`;
+  const eldre = NY.retArk.slice().sort((x, y) => String(y.opprettet).localeCompare(String(x.opprettet))).slice(1);
+  const historikk = eldre.length ? `<details class="panel"><summary style="cursor:pointer"><b>Tidligere versjoner</b> <span class="muted">(${eldre.length})</span></summary>
+    <div class="notes" style="margin-top:8px">${eldre.map(x => `<div class="lrow"><div class="lco"><b>${esc(kortDato(x.dag))}</b><span class="muted">${esc(x.visjon || "")}</span><span class="muted" style="font-size:12px">Ett år: ${esc(x.mal_aar || "–")} · Måned: ${esc(x.prosjekt_mnd || "–")}</span></div></div>`).join("")}</div></details>` : "";
+  return arket + skjema + historikk;
+}
+async function lagreArk(){
+  const g = id => $("#" + id)?.value.trim() || "";
+  const o = {type: "ark", anti_visjon: g("ra-anti"), visjon: g("ra-visjon"), mal_aar: g("ra-aar"), prosjekt_mnd: g("ra-mnd"),
+             daglige_loft: retLinjer(g("ra-loft")), begrensninger: retLinjer(g("ra-begr")), dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString()};
+  if (!o.visjon && !o.anti_visjon) { toast("Skriv minst visjonen eller anti-visjonen"); return; }
+  try { await S.db.doc("retning-ark/" + retId()).set(o); S.retUtkast = null; toast("Ny versjon av arket lagret"); } catch (err) { toast(writeErr(err)); }
+}
+
+/* --- Vedlikehold: 90-dagerstesten, to lister, minste dose og fredagsblokken --- */
+function retVedlikehold(){
+  const idag = osloDate(), punkter = NY.vedlikehold.filter(p => !p.arkivert), fre = retFredag(punkter, NY.vedLogg, idag);
+  const ukedag = new Date(idag + "T12:00:00Z").getUTCDay();
+  const usortert = punkter.filter(p => !p.liste), ved = punkter.filter(p => p.liste === "vedlikehold"), rate = punkter.filter(p => p.liste === "rate");
+  const blokk = `<div class="panel stack"><div class="spread"><h2>Fredagsblokken</h2><span class="mac ${fre.forfalt ? "y" : "g"}">${fre.forfalt ? fre.forfalt + " forfaller" : "alt i rute"}</span></div>
+    <p class="muted" style="margin:0;font-size:13px">${ukedag === 5 ? "Det er fredag. " : ""}60 minutter i uka. Kryss av det som er gjort, så regnes neste gang ut fra frekvensen.</p>
+    ${ved.length ? Object.entries(fre.grupper).filter(([, l]) => l.length).map(([k, l]) => `<div class="eyebrow" style="margin-top:6px">${RET_FREKV_NAVN[k]}</div>
+      <div class="notes">${l.map(r => `<div class="lrow"><div class="lco"><b>${esc(r.navn)}</b><span class="muted">${r.dose ? "Dose: " + esc(r.dose) : `<span class="warn">mangler minste dose</span>`}${r.sist ? " · sist " + esc(kortDato(r.sist)) : " · aldri gjort"}</span></div>
+        <div class="lt">${r.forfalt ? `<button class="btn small primary" data-vgjort="${esc(r.id)}">Gjort</button>` : `<span class="muted tnum" style="font-size:12px">om ${r.igjen} d</span>`}</div></div>`).join("")}</div>`).join("")
+      : `<p class="muted" style="margin:0">Vedlikeholdslisten er tom. Start med 90-dagerstesten under.</p>`}
+  </div>`;
+  const test = `<details class="panel" ${!punkter.length || usortert.length ? "open" : ""}><summary style="cursor:pointer"><b>90-dagerstesten</b> <span class="muted">· list alt som trenger vedlikehold</span></summary>
+    <div class="stack" style="margin-top:10px">
+    <p class="muted" style="margin:0;font-size:13px">Skriv alt som trenger vedlikehold, ett per linje: form, venner, kunder, ferdigheter, systemer, ting. Sorter etterpå: hva faller fra hverandre om du lar det være i 90 dager?</p>
+    <form id="vedform" class="stack"><textarea id="vd-linjer" class="txt" rows="5" placeholder="Styrketrening&#10;Kontakt med Ola&#10;Gitar&#10;Bilen&#10;Backup av repoet"></textarea>
+      <div class="row"><select id="vd-omr" class="txt" style="flex:1">${RET_OMRAADER.map(x => `<option>${esc(x)}</option>`).join("")}</select><button class="btn primary small" type="submit">Legg til</button></div></form>
+    ${usortert.length ? `<div class="eyebrow">Ikke sortert (${usortert.length})</div><div class="notes">${usortert.map(p => `<div class="lrow"><div class="lco"><b>${esc(p.navn)}</b><span class="muted">${esc(p.omraade || "")}</span></div>
+      <div class="lt row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end"><span class="muted" style="font-size:12px">Faller om 90 d?</span><button class="btn small" data-vsort="${esc(p.id)}:vedlikehold">Ja, vedlikehold</button><button class="btn small ghost" data-vsort="${esc(p.id)}:rate">Nei, la råtne</button></div></div>`).join("")}</div>` : ""}
+    </div></details>`;
+  const rad = p => `<details class="lrow-det"><summary class="lrow" style="cursor:pointer;list-style:none"><div class="lco"><b>${esc(p.navn)}</b><span class="muted">${esc(p.omraade || "")}${p.liste === "vedlikehold" ? " · " + esc(RET_FREKV_NAVN[p.frekvens || "uke"]) + (p.dose ? " · " + esc(p.dose) : "") : ""}</span></div><div class="lt muted" style="font-size:12px">endre</div></summary>
+    <form class="stack vedendre" data-vid="${esc(p.id)}" style="padding:8px 0 12px">
+      <input class="txt" name="navn" value="${esc(p.navn)}" maxlength="120" aria-label="Navn">
+      <div class="row"><select class="txt" name="liste" style="flex:1"><option value="vedlikehold" ${p.liste === "vedlikehold" ? "selected" : ""}>Vedlikehold</option><option value="rate" ${p.liste === "rate" ? "selected" : ""}>Lar råtne</option></select>
+        <select class="txt" name="frekvens" style="flex:1">${Object.entries(RET_FREKV_NAVN).map(([k, l]) => `<option value="${k}" ${(p.frekvens || "uke") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <input class="txt" name="dose" value="${esc(p.dose || "")}" maxlength="160" placeholder="Minste dose, for eksempel: to økter i uka, 20 min" aria-label="Minste dose">
+      <div class="row"><button class="btn primary small" type="submit">Lagre</button><button class="btn small ghost" type="button" data-varkiv="${esc(p.id)}">Arkiver (dødt punkt)</button></div></form></details>`;
+  const lister = `<div class="panel stack"><div class="spread"><h2>Vedlikeholdslisten</h2><span class="muted" style="font-size:12px">${ved.length} punkter</span></div>
+      ${ved.length > 10 ? `<div class="notice">${ved.length} punkter. Listen skal være kort: alt du legger til har en løpende kostnad. Hva kan få råtne?</div>` : ""}
+      ${ved.length ? `<div class="notes">${ved.map(rad).join("")}</div>` : `<p class="muted" style="margin:0">Ingen ennå.</p>`}
+      <p class="muted" style="font-size:12px;margin:0">Minste dose er det minste som holder tingen ved like, ikke det ideelle. Eksempler: to styrkeøkter i uka, én melding til en venn i måneden, 20 minutter øving om dagen.</p></div>
+    <details class="panel"><summary style="cursor:pointer"><b>Lar råtne</b> <span class="muted">(${rate.length})</span></summary><div class="stack" style="margin-top:8px">
+      ${rate.length ? `<div class="notes">${rate.map(rad).join("")}</div>` : `<p class="muted" style="margin:0">Ingen ennå.</p>`}
+      <p class="muted" style="font-size:12px;margin:0">Et bevisst valg, ikke et nederlag. Det du ikke velger, råtner uansett, bare uten at du har bestemt det.</p></div></details>`;
+  return blokk + lister + test;
+}
+async function retNyePunkter(){
+  const l = retLinjer($("#vd-linjer")?.value), omr = $("#vd-omr")?.value || "Annet";
+  if (!l.length) { toast("Skriv minst ett punkt"); return; }
+  try { for (const navn of l.slice(0, 40)) { const id = "v-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await S.db.doc("vedlikehold/" + id).set({id, navn: navn.slice(0, 120), omraade: omr, liste: null, frekvens: "uke", dose: "", arkivert: false, opprettet: new Date().toISOString(), date: osloDate()}); }
+    toast(l.length + " punkter lagt til. Sorter dem under."); } catch (err) { toast(writeErr(err)); }
+}
+async function retEndrePunkt(id, endring){
+  const p = NY.vedlikehold.find(x => x.id === id); if (!p) return;
+  try { await S.db.doc("vedlikehold/" + id).set({...p, ...endring, endret: new Date().toISOString()}); } catch (err) { toast(writeErr(err)); }
+}
+async function retGjort(id){
+  try { await S.db.doc("vedlikehold-logg/" + osloDate() + "-" + id + "-" + Date.now().toString(36)).set({punkt: id, dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString()}); toast("Krysset av"); } catch (err) { toast(writeErr(err)); }
+}
+
+/* --- Koe-dagen: velg en lørdag, så kommer seks spørsmål på uventede tider --- */
+function retKoe(){
+  const idag = osloDate(), planer = NY.koedag.slice().sort((a, b) => String(a.dag).localeCompare(String(b.dag)));
+  const kommende = planer.filter(p => p.dag >= idag), dagens = planer.find(p => p.dag === idag), svar = NY.koeSvar;
+  const lordager = []; for (let i = 0; lordager.length < 6 && i < 60; i++) { const d = retPlussDager(idag, i); if (new Date(d + "T12:00:00Z").getUTCDay() === 6 && !planer.some(p => p.dag === d)) lordager.push(d); }
+  const push = (S.varselSubs || []).length > 0;
+  const svarFor = (dag, del) => svar.filter(x => x.dag === dag && x.del === String(del)).sort((a, b) => String(b.opprettet).localeCompare(String(a.opprettet)))[0];
+  const felt = (dag, del, spm, rader = 3) => { const s = svarFor(dag, del); return `<form class="stack koesvar" data-dag="${esc(dag)}" data-del="${esc(del)}" style="gap:6px">
+      <label class="lbl">${esc(spm)}<textarea class="txt" name="svar" rows="${rader}" maxlength="2000" placeholder="Valgfritt. Du kan like gjerne skrive for hånd.">${esc(s?.svar || "")}</textarea></label>
+      <div class="row"><button class="btn small" type="submit">Lagre</button>${s ? `<span class="muted" style="font-size:12px">lagret ${esc(String(s.opprettet).slice(11, 16))}</span>` : ""}</div></form>`; };
+  const planlegg = `<div class="panel stack"><h2>Planlegg en Koe-dag</h2>
+    <p style="margin:0;font-size:14px">Morgen: hva du tolererer, anti-visjonen og visjonen (15 til 30 min). Gjennom dagen: seks spørsmål på tilfeldige tider. Kveld: to setninger og mål for ett år, en måned og i morgen. Til slutt blir det ett ark.</p>
+    ${lordager.length ? `<form id="koeform" class="row"><select id="koe-dag" class="txt" style="flex:1">${lordager.map(d => `<option value="${d}">lørdag ${esc(kortDato(d))}</option>`).join("")}</select><button class="btn primary small" type="submit">Planlegg</button></form>` : ""}
+    <p class="${push ? "muted" : "warn"}" style="font-size:12px;margin:0">${push ? "Påminnelsene kommer som varsel på telefonen. GitHub kan forsinke dem noen minutter, og det er greit når tidene uansett skal være uventede." : "Varsel er ikke slått på for denne enheten. Slå det på under I dag, Varsel, ellers kommer ikke påminnelsene."}</p></div>`;
+  const vis = p => { const etter = p.dag < idag, iDag = p.dag === idag;
+    return `<div class="panel stack"><div class="spread"><h2>Koe-dagen ${esc(kortDato(p.dag))}</h2><span class="mac ${iDag ? "y" : etter ? "n" : "g"}">${iDag ? "i dag" : etter ? "gjennomført" : "planlagt"}</span></div>
+      ${!iDag && !etter ? `<p class="muted" style="margin:0;font-size:13px">Seks påminnelser mellom 09:30 og 19:30, morgenøkt kl. ${esc(p.morgen)} og kveldsøkt kl. ${esc(p.kveld)}.</p>
+        <details><summary class="muted" style="cursor:pointer;font-size:13px">Vis tidene (de er skjult så de kommer uventet)</summary><div class="muted tnum" style="font-size:13px;margin-top:6px">${p.paaminnelser.map(x => esc(x.tid)).join(" · ")}</div></details>` : ""}
+      ${iDag || etter ? `<div class="eyebrow">Morgen</div>${RET_MORGEN.map(([k, t]) => felt(p.dag, "morgen-" + k, t, 4)).join("")}
+        <div class="eyebrow">Påminnelsene</div>${p.paaminnelser.map(x => felt(p.dag, x.nr, x.tid + "  " + x.sporsmal, 2)).join("")}
+        <div class="eyebrow">Kveld</div>${RET_KVELD.map(([k, t]) => felt(p.dag, "kveld-" + k, t, 2)).join("")}
+        <button class="btn primary small" data-koeark="${esc(p.dag)}">Lag arket fra kveldsøkta</button>` : ""}</div>`; };
+  const tidligere = planer.filter(p => p.dag < idag).reverse();
+  return `${dagens ? vis(dagens) : ""}${kommende.filter(p => p.dag !== idag).map(vis).join("")}${planlegg}
+    ${tidligere.length ? `<details class="panel"><summary style="cursor:pointer"><b>Tidligere Koe-dager</b> <span class="muted">(${tidligere.length})</span></summary><div class="stack" style="margin-top:8px">${tidligere.map(vis).join("")}</div></details>` : ""}
+    <p class="muted" style="font-size:12px">Etter Dan Koe, «How to fix your entire life in 1 day» (2026). Stadiemodellen hans er svakt belagt, og «du kan nå ethvert mål» er en overdrivelse. Protokollen er brukt her som refleksjonsverktøy.</p>`;
+}
+async function retPlanleggKoe(){
+  const dag = $("#koe-dag")?.value; if (!dag) return;
+  if (NY.koedag.some(p => p.dag === dag)) { toast("Den dagen er allerede planlagt"); return; }
+  try { await S.db.doc("koedag/" + dag).set({...retKoePlan(dag, Date.now().toString(36)), date: dag, opprettet: new Date().toISOString()}); toast("Koe-dagen er planlagt"); } catch (err) { toast(writeErr(err)); }
+}
+async function retLagreSvar(f){
+  const svar = f.querySelector("[name=svar]")?.value.trim(); if (!svar) { toast("Ingenting å lagre"); return; }
+  const dag = f.dataset.dag, del = f.dataset.del;
+  try { await S.db.doc("koedag-svar/" + dag + "-" + String(del).replace(/[^a-z0-9-]/gi, "") + "-" + Date.now().toString(36)).set({dag, del: String(del), svar, date: dag, opprettet: new Date().toISOString()}); toast("Lagret"); } catch (err) { toast(writeErr(err)); }
+}
+function retArkFraKoe(dag){
+  const s = k => (NY.koeSvar.filter(x => x.dag === dag && x.del === "kveld-" + k).sort((a, b) => String(b.opprettet).localeCompare(String(a.opprettet)))[0] || {}).svar || "";
+  S.retUtkast = {anti_visjon: s("anti"), visjon: s("visjon"), mal_aar: s("aar"), prosjekt_mnd: s("mnd"), daglige_loft: s("imorgen")};
+  S.retSub = "ark"; store.set("mp.retsub", "ark"); render(); setTimeout(() => { const d = $("#ret-arkdet"); if (d) { d.open = true; d.scrollIntoView({block: "start"}); } }, 50);
+}
+
+/* --- Pre-mortem: før du starter noe nytt --- */
+function retPremortem(){
+  const pm = NY.premortem.slice().sort((a, b) => String(b.opprettet).localeCompare(String(a.opprettet)));
+  const startet = pm.filter(x => x.beslutning === "start" && retDagerMellom(x.dag, osloDate()) <= 90);
+  const kost = startet.reduce((s, x) => s + (Number(x.timer_uke) || 0), 0);
+  return `<div class="panel stack"><h2>Ny pre-mortem</h2>
+    <p class="muted" style="margin:0;font-size:13px">Før du starter noe nytt: anta at det har feilet om seks måneder, og skriv hvorfor. Alt du legger til har en løpende kostnad.</p>
+    <form id="pmform" class="stack">
+      <input id="pm-hva" class="txt" required maxlength="160" placeholder="Hva vurderer du å starte">
+      <label class="lbl">Det er seks måneder fram, og det har feilet. Hva skjedde?<textarea id="pm-feil" class="txt" rows="3" maxlength="1500"></textarea></label>
+      <label class="lbl">Hvilke tidlige tegn ville vist det?<textarea id="pm-tegn" class="txt" rows="2" maxlength="800"></textarea></label>
+      <div class="row"><label class="lbl" style="flex:1">Løpende kostnad, timer per uke<input id="pm-timer" class="txt" type="number" step="0.5" min="0" inputmode="decimal"></label>
+        <label class="lbl" style="flex:2">Minste dose hvis du starter<input id="pm-dose" class="txt" maxlength="160"></label></div>
+      <label class="lbl">Slakk du bygger inn<input id="pm-slakk" class="txt" maxlength="300" placeholder="For eksempel: én uke fri per måned, ingen frister de første 30 dagene"></label>
+      <label class="lbl">Hva får råtne for å gi plass?<input id="pm-plass" class="txt" maxlength="300"></label>
+      <div class="row"><select id="pm-bes" class="txt" style="flex:1"><option value="start">Starter</option><option value="vent">Venter</option><option value="dropp">Dropper</option></select>
+        <label class="row" style="gap:6px;align-items:center;flex:2;font-size:14px"><input id="pm-ved" type="checkbox" checked> Legg i vedlikeholdslisten hvis jeg starter</label></div>
+      <div class="row"><button class="btn primary small" type="submit">Lagre</button></div></form></div>
+    ${startet.length ? `<div class="notice">Startet siste 90 dager: ${startet.length}, til sammen ${nTall(kost, 1)} timer i uka i løpende kostnad.</div>` : ""}
+    <div class="panel stack"><h2>Logg</h2>${pm.length ? `<div class="notes">${pm.map(x => `<details class="lrow-det"><summary class="lrow" style="cursor:pointer;list-style:none"><div class="lco"><b>${esc(x.hva)}</b><span class="muted">${esc(kortDato(x.dag))} · ${esc({start: "startet", vent: "venter", dropp: "droppet"}[x.beslutning] || x.beslutning)}${x.timer_uke ? " · " + nTall(x.timer_uke, 1) + " t/uke" : ""}</span></div></summary>
+      <div class="stack" style="gap:4px;padding:4px 0 10px;font-size:14px">${[["Hva gikk galt", x.feil], ["Tidlige tegn", x.tegn], ["Minste dose", x.dose], ["Slakk", x.slakk], ["Får råtne", x.plass]].filter(([, v]) => v).map(([l, v]) => `<div><span class="eyebrow">${l}</span><br>${esc(v)}</div>`).join("")}</div></details>`).join("")}</div>` : `<p class="muted" style="margin:0">Ingen ennå.</p>`}
+    <p class="muted" style="font-size:12px;margin:0">Oppføringene endres ikke etterpå, så du kan se hva du trodde da.</p></div>`;
+}
+async function retLagrePremortem(){
+  const g = id => $("#" + id)?.value.trim() || "";
+  const o = {hva: g("pm-hva"), feil: g("pm-feil"), tegn: g("pm-tegn"), timer_uke: g("pm-timer") === "" ? null : Number(g("pm-timer")), dose: g("pm-dose"), slakk: g("pm-slakk"), plass: g("pm-plass"),
+             beslutning: $("#pm-bes")?.value || "vent", dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString()};
+  if (!o.hva) return;
+  try {
+    await S.db.doc("premortem/" + retId()).set(o);
+    if (o.beslutning === "start" && $("#pm-ved")?.checked) { const id = "v-" + Date.now().toString(36);
+      await S.db.doc("vedlikehold/" + id).set({id, navn: o.hva.slice(0, 120), omraade: "Annet", liste: "vedlikehold", frekvens: "uke", dose: o.dose, arkivert: false, kilde: "pre-mortem", opprettet: new Date().toISOString(), date: osloDate()}); }
+    toast("Pre-mortem lagret"); $("#pmform")?.reset();
+  } catch (err) { toast(writeErr(err)); }
+}
+
+/* --- Kvartalsgjennomgangen: 1 til 2 timer, fem steg --- */
+function retKvartalVis(){
+  const idag = osloDate(), kv = retKvartal(idag), gjort = NY.kvartal.find(x => x.kvartal === kv);
+  const a = retSisteArk(), dode = retDode(NY.vedlikehold, NY.vedLogg, idag);
+  const ved = NY.vedlikehold.filter(p => p.liste === "vedlikehold" && !p.arkivert);
+  const pm = NY.premortem.filter(x => x.beslutning === "start" && retDagerMellom(x.dag, idag) <= 92);
+  const steg = (n, tittel, innhold) => `<div class="stack" style="gap:6px;padding:10px 0;border-bottom:1px solid var(--line)"><b>${n}. ${tittel}</b>${innhold}</div>`;
+  return `<div class="panel stack"><div class="spread"><h2>Kvartalsgjennomgang ${esc(kv)}</h2><span class="mac ${gjort ? "g" : "y"}">${gjort ? "gjort " + esc(kortDato(gjort.dag)) : "ikke gjort"}</span></div>
+    <p class="muted" style="margin:0;font-size:13px">En til to timer. Systemer trenger egne systemer: dette er vedlikeholdet av vedlikeholdet.</p>
+    ${steg(1, "Arket", a ? `<span style="font-size:14px">Visjon: ${esc(a.visjon || "–")}</span><span class="muted" style="font-size:13px">Stemmer den fortsatt? Er ettårsmålet det samme? Endringer lagres som ny versjon under Arket.</span>` : `<span class="muted">Ingen versjon ennå.</span>`)}
+    ${steg(2, "90-dagerstesten på nytt", `<span style="font-size:14px">${ved.length} på vedlikeholdslisten. Ville hvert av dem falt fra hverandre på 90 dager? Flytt det som ikke ville det.</span>`)}
+    ${steg(3, "Døde punkter", dode.length ? `<span style="font-size:14px">Ikke gjort på over 90 dager:</span><div class="notes">${dode.map(p => `<div class="lrow"><div class="lco"><b>${esc(p.navn)}</b></div><div class="lt row" style="gap:4px"><button class="btn small" data-vsort="${esc(p.id)}:rate">La råtne</button><button class="btn small ghost" data-varkiv="${esc(p.id)}">Arkiver</button></div></div>`).join("")}</div>` : `<span class="muted" style="font-size:14px">Ingen.</span>`)}
+    ${steg(4, "Løpende kostnad", pm.length ? `<span style="font-size:14px">Startet dette kvartalet: ${pm.map(x => esc(x.hva)).join(", ")}. Til sammen ${nTall(pm.reduce((s, x) => s + (Number(x.timer_uke) || 0), 0), 1)} timer i uka.</span>` : `<span class="muted" style="font-size:14px">Ingenting nytt startet med pre-mortem dette kvartalet.</span>`)}
+    ${steg(5, "Neste kvartal", gjort ? `<span style="font-size:14px">${esc(gjort.prioritet || "–")}</span>${gjort.notat ? `<span class="muted" style="font-size:13px">${esc(gjort.notat)}</span>` : ""}`
+      : `<form id="kvform" class="stack" style="gap:6px"><input id="kv-pri" class="txt" maxlength="200" placeholder="Én prioritet for neste kvartal" required><textarea id="kv-notat" class="txt" rows="3" maxlength="1500" placeholder="Notater fra gjennomgangen (valgfritt)"></textarea><div class="row"><button class="btn primary small" type="submit">Lagre gjennomgangen</button></div></form>`)}
+  </div>
+  ${NY.kvartal.length > (gjort ? 1 : 0) ? `<div class="panel stack"><h2>Tidligere kvartaler</h2><div class="notes">${NY.kvartal.filter(x => x !== gjort).sort((a, b) => String(b.kvartal).localeCompare(String(a.kvartal))).map(x => `<div class="lrow"><div class="lco"><b>${esc(x.kvartal)}</b><span class="muted">${esc(x.prioritet || "")}</span></div></div>`).join("")}</div></div>` : ""}
+  <p class="muted" style="font-size:12px">Etter JA Westenberg, «Assume Entropy» (2026). Noen av påstandene hans står uten belegg. Rammeverket brukes her som rutine, ikke som fasit.</p>`;
+}
+async function retLagreKvartal(){
+  const idag = osloDate(), kv = retKvartal(idag);
+  if (NY.kvartal.some(x => x.kvartal === kv)) { toast("Kvartalet er allerede gjennomgått"); return; }
+  const o = {kvartal: kv, prioritet: $("#kv-pri")?.value.trim() || "", notat: $("#kv-notat")?.value.trim() || "", dag: idag, date: idag, opprettet: new Date().toISOString()};
+  try { await S.db.doc("kvartal/" + kv).set(o); toast("Kvartalsgjennomgangen lagret"); } catch (err) { toast(writeErr(err)); }
+}
+
+/* --- Kort på I dag: visjonen, de daglige løftene og det som forfaller --- */
+function retningKort(){
+  const a = retSisteArk(), idag = osloDate(), fre = retFredag(NY.vedlikehold, NY.vedLogg, idag), f = retArkForfall(a, NY.retGjennomgang, idag);
+  const koe = NY.koedag.find(p => p.dag === idag), ukedag = new Date(idag + "T12:00:00Z").getUTCDay();
+  const kv = retKvartal(idag), kvForfalt = !NY.kvartal.some(x => x.kvartal === kv) && Number(idag.slice(8, 10)) <= 14 && [1, 4, 7, 10].includes(Number(idag.slice(5, 7)));
+  const merker = [koe ? ["y", "Koe-dagen er i dag"] : null, ukedag === 5 && fre.forfalt ? ["y", "Fredagsblokk: " + fre.forfalt + " forfaller"] : null,
+    f?.forfalt ? ["y", "Arket: månedsgjennomgang"] : null, kvForfalt ? ["y", "Kvartalsgjennomgang"] : null].filter(Boolean);
+  if (!a && !merker.length) return "";
+  return `<button class="panel stack" data-go="retning" style="text-align:left">
+    <div class="spread"><div class="eyebrow">Retning</div>${a ? `<span class="muted tnum" style="font-size:12px">${esc(kortDato(a.dag))}</span>` : ""}</div>
+    ${a?.visjon ? `<div style="font-size:15px"><b>${esc(a.visjon)}</b></div>` : ""}
+    ${(a?.daglige_loft || []).length ? `<div class="muted" style="font-size:13px">I dag: ${a.daglige_loft.slice(0, 3).map(esc).join(" · ")}</div>` : ""}
+    ${merker.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${merker.map(([c, t]) => `<span class="mac ${c}">${esc(t)}</span>`).join("")}</div>` : ""}</button>`;
+}
+
 /*NYTT-END*/
 function vTools(){
-  const sub = ["kokk","gitar","beslutning"].includes(S.vkSub) ? S.vkSub : "kokk";
-  const tabs = `<div class="subtabs">${[["kokk","Kokk"],["gitar","Gitar"],["beslutning","Beslutninger"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-vksub="${k}">${l}</button>`).join("")}</div>`;
-  const body = sub === "gitar" ? vGuitar() : sub === "beslutning" ? vBeslutning() : vKitchen();
+  const sub = ["kokk","gitar","beslutning","retning"].includes(S.vkSub) ? S.vkSub : "kokk";
+  const tabs = `<div class="subtabs">${[["kokk","Kokk"],["gitar","Gitar"],["beslutning","Beslutninger"],["retning","Retning"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-vksub="${k}">${l}</button>`).join("")}</div>`;
+  const body = sub === "gitar" ? vGuitar() : sub === "beslutning" ? vBeslutning() : sub === "retning" ? vRetning() : vKitchen();
   return `<div class="stack">${tabs}${body}</div>`;
 }
 
@@ -4430,6 +4757,12 @@ document.addEventListener("click", async e => {
   const fv = t.closest("[data-forsok]"); if (fv) { S.fValgt = fv.dataset.forsok; S.fNy = false; render(); return true; }
   if (t.id === "f-nytt") { S.fNy = true; render(); return true; }
   if (t.id === "f-avbryt") { S.fNy = false; render(); return true; }
+  const rs2 = t.closest("[data-retsub]"); if (rs2) { S.retSub = rs2.dataset.retsub; store.set("mp.retsub", S.retSub); render(); return true; }
+  const vg = t.closest("[data-vgjort]"); if (vg) { retGjort(vg.dataset.vgjort); return true; }
+  const vs = t.closest("[data-vsort]"); if (vs) { const [id, liste] = vs.dataset.vsort.split(":"); retEndrePunkt(id, {liste}); return true; }
+  const va = t.closest("[data-varkiv]"); if (va) { retEndrePunkt(va.dataset.varkiv, {arkivert: true}); toast("Arkivert. Det står fortsatt i historikken."); return true; }
+  const ka = t.closest("[data-koeark]"); if (ka) { retArkFraKoe(ka.dataset.koeark); return true; }
+  if (t.id === "ret-gjennomgatt") { const a = retSisteArk(); S.db?.doc("retning-gjennomgang/" + retId()).set({type: "maaned", ark: a?.opprettet || null, dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString()}).then(() => toast("Gjennomgang logget"), err => toast(writeErr(err))); return true; }
   const bfa = t.closest("[data-bsub]"); if (bfa) { S.bSub = bfa.dataset.bsub; store.set("mp.bsub", S.bSub); render(); return true; }
   const pv = t.closest("[data-per]"); if (pv) { const [id, k] = pv.dataset.per.split(":"); S.per = {...(S.per || {}), [id]: k}; store.set("mp.per", JSON.stringify(S.per)); render(); return true; }
   const ms = t.closest("[data-msub]"); if (ms) { S.mSub = ms.dataset.msub; store.set("mp.msub", S.mSub); render(); return true; }
@@ -4645,7 +4978,7 @@ function loadLearnDoc(path, key, def){
 async function boot(){
   // Settes før første tegning: ellers viser visningene «ikke tilgjengelig» mens appen kobler til.
   S.kobler = !!window.claude?.use;
-  const h = (location.hash || "").slice(1); S.gSub = store.get("mp.gsub") || "fb"; S.finSub = store.get("mp.fsub") || "pos"; S.hSub = store.get("mp.hsub") || "studier"; S.ukeSub = store.get("mp.ukesub") || "debrief"; S.mSub = store.get("mp.msub") || "status"; S.bSub = store.get("mp.bsub") || "oversikt"; try { S.per = JSON.parse(store.get("mp.per") || "{}") || {}; } catch { S.per = {}; } S.vkSub = store.get("mp.vksub") || "trading"; S.rapSub = store.get("mp.rapsub") || "uke"; S.scTab = store.get("mp.sctab") || "vekst"; S.akTab = store.get("mp.aktab") || "minervini"; for (const [k, n] of [["shopSel", "mp.shopsel"], ["shopPort", "mp.shopport"], ["shopDone", "mp.shopdone"]]) { try { S[k] = JSON.parse(store.get(n) || "null") || (k === "shopPort" ? {} : []); } catch { S[k] = k === "shopPort" ? {} : []; } } { let ms = null; try { ms = JSON.parse(store.get("mp.masort") || "null"); } catch {} S.maSort = ms && MA_SORTS[ms.k] && (ms.dir === 1 || ms.dir === -1) ? ms : {k: "q", dir: -1}; }
+  const h = (location.hash || "").slice(1); S.gSub = store.get("mp.gsub") || "fb"; S.finSub = store.get("mp.fsub") || "pos"; S.hSub = store.get("mp.hsub") || "studier"; S.ukeSub = store.get("mp.ukesub") || "debrief"; S.mSub = store.get("mp.msub") || "status"; S.bSub = store.get("mp.bsub") || "oversikt"; S.retSub = store.get("mp.retsub") || "ark"; try { S.per = JSON.parse(store.get("mp.per") || "{}") || {}; } catch { S.per = {}; } S.vkSub = store.get("mp.vksub") || "trading"; S.rapSub = store.get("mp.rapsub") || "uke"; S.scTab = store.get("mp.sctab") || "vekst"; S.akTab = store.get("mp.aktab") || "minervini"; for (const [k, n] of [["shopSel", "mp.shopsel"], ["shopPort", "mp.shopport"], ["shopDone", "mp.shopdone"]]) { try { S[k] = JSON.parse(store.get(n) || "null") || (k === "shopPort" ? {} : []); } catch { S[k] = k === "shopPort" ? {} : []; } } { let ms = null; try { ms = JSON.parse(store.get("mp.masort") || "null"); } catch {} S.maSort = ms && MA_SORTS[ms.k] && (ms.dir === 1 || ms.dir === -1) ? ms : {k: "q", dir: -1}; }
   go(VIEWS.includes(h) ? h : (store.get("mp.view") || "idag"));
   loadGeo(); loadHist();
   const offline = () => { S.kobler = false; ["geo","hist","own","vg3"].forEach(k => { S.L[k] = {s:{}, settings: defaultSettings(k), stats:{}}; S.Lloaded[k] = true; }); render(); };
