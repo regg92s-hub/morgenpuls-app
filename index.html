@@ -19,6 +19,7 @@
 <style>
 /* Layout: én smal kolonne (mobil først), klebrig fanelinje øverst, kort med rød markeringslinje for det som er nytt. */
 :root{
+  --ok-ink:#16683a; --warn-ink:#8a5200; --accent-ink:#b0151d;
   --bg:#f3f2f0; --surface:#ffffff; --surface-2:#ebe9e6; --line:#dcd9d4;
   --fg:#17161a; --muted:#6c6870; --accent:#d7262e; --accent-soft:#fbe3e3;
   --ok:#1f8a4c; --warn:#b26a00; --ok-soft:#dff2e6; --warn-soft:#fbeed8;
@@ -31,11 +32,11 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0c0b0d; --surface:#18171b; --surface-2:#232127; --line:#2e2c33;
   --fg:#f2f0f3; --muted:#9a96a0; --accent:#ef3b42; --accent-soft:#3a1517;
-  --ok:#4cc27c; --warn:#e5a33a; --ok-soft:#14301f; --warn-soft:#33240e; color-scheme:dark}}
+  --ok:#4cc27c; --warn:#e5a33a; --ok-soft:#14301f; --warn-soft:#33240e; color-scheme:dark; --ok-ink:#4cc27c; --warn-ink:#e5a33a; --accent-ink:#ef3b42}}
 :root[data-theme="dark"]{
   --bg:#0c0b0d; --surface:#18171b; --surface-2:#232127; --line:#2e2c33;
   --fg:#f2f0f3; --muted:#9a96a0; --accent:#ef3b42; --accent-soft:#3a1517;
-  --ok:#4cc27c; --warn:#e5a33a; --ok-soft:#14301f; --warn-soft:#33240e; color-scheme:dark}
+  --ok:#4cc27c; --warn:#e5a33a; --ok-soft:#14301f; --warn-soft:#33240e; color-scheme:dark; --ok-ink:#4cc27c; --warn-ink:#e5a33a; --accent-ink:#ef3b42}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
@@ -54,7 +55,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 .wordmark span{color:var(--muted)}
 .dayctl{display:flex;align-items:center;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;padding:4px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
-.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.ok{background:var(--ok-soft);color:var(--ok-ink)} .pill.warn{background:var(--warn-soft);color:var(--warn-ink)}
 .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .pill.plain::before{display:none}
 select.day{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-family:var(--f-mono);font-size:12px}
@@ -97,7 +98,7 @@ label.lbl{display:grid;gap:5px;font-size:13px;font-weight:600}
 .mer{margin-top:14px;text-align:left;font-size:14px;color:var(--muted)}
 .mer summary{cursor:pointer;font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);padding:4px 0}
 .mer[open] summary{margin-bottom:8px}
-.modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0}
 .modal .sheet{background:var(--surface);color:var(--fg);width:100%;max-width:560px;max-height:82vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.18)}
 @media (min-width:640px){.modal{align-items:center}.modal .sheet{border-radius:16px}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:14px;z-index:20;max-width:calc(100% - 32px)}
@@ -366,6 +367,36 @@ details.seksjon:not([open])>summary h2{font-size:17px}
 .lrow-det>summary::-webkit-details-marker{display:none}
 .lrow-det{border-bottom:1px solid var(--line)}
 .lrow-det>summary.lrow{border-bottom:0}
+/* Bunnlinje på telefon i stedet for fanelinja. Data-knappen fra shimen flyttes over den. */
+#bunn{display:none}
+@media (max-width:700px){
+  .top .tabs{display:none}
+  .wordmark{display:none}
+  .brand{flex-wrap:nowrap}
+  .dayctl{gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+  select.day{max-width:92px}
+  .top{padding-block:8px 6px}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  #bunn{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+  #bunn button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--muted);font-size:11.5px;font-weight:600;padding:6px 2px;min-height:50px;cursor:pointer}
+  #bunn button[aria-current="page"]{color:var(--accent-ink)}
+  #bunn .bn{font-family:var(--f-mono);font-size:10px;background:var(--warn-soft);color:var(--warn-ink);border-radius:6px;padding:0 4px}
+  .mpbar{bottom:calc(72px + env(safe-area-inset-bottom,0px)) !important}
+}
+.merrute{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.merrute .btn{min-height:48px;justify-content:center}
+/* Avviksfliser: verdi, egen normal og minikurve. Bare et tall utenfor normalen får farge. */
+.avviksfliser{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile.avvik{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left}
+.tile.avvik .norm{font-size:12px}
+.tile.avvik.ute{border-color:var(--warn)}
+.tile.avvik svg{margin-top:4px}
+/* Trykkflater på berøringsskjerm: minst 40 px høyde, og ingen tekst under 12 px */
+@media (pointer:coarse){
+  .btn.small,.chip,.subtabs>.btn,.iconbtn,select.day{min-height:40px}
+  .link{display:inline-block;padding-block:8px}
+  .lab,.eyebrow,.mac,.muted[style*="font-size:11px"],small{font-size:max(12px,1em)}
+}
 .posstatus{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px}
 /* Kortvisning: brede tabeller som ikke får plass blir ett kort per rad, med kolonnenavnet foran hver verdi */
 .tbl.kort{min-width:0}
@@ -377,7 +408,7 @@ details.seksjon:not([open])>summary h2{font-size:17px}
 .tbl.kort td[data-l]:not(:first-child)::before{content:attr(data-l);color:var(--muted);font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;flex:0 0 auto}
 .mac{display:inline-flex;align-items:center;gap:5px;border-radius:7px;padding:3px 7px;font-size:12.5px;line-height:1.3;white-space:nowrap;background:var(--surface-2);color:var(--muted);border:1px solid transparent}
 .mac b{font-weight:700}.mac i{font-style:normal}
-.mac.g{background:var(--ok-soft);color:var(--ok)}.mac.y{background:var(--warn-soft);color:var(--warn)}.mac.r{background:var(--accent-soft);color:var(--accent)}.mac.n{border-color:var(--line)}
+.mac.g{background:var(--ok-soft);color:var(--ok-ink)}.mac.y{background:var(--warn-soft);color:var(--warn-ink)}.mac.r{background:var(--accent-soft);color:var(--accent-ink)}.mac.n{border-color:var(--line)}
 /* Marked, roadmaps og aksjer */
 .mtab{width:100%;border-collapse:collapse;font-size:14px}.mtab th{font-size:12px;font-weight:600;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}.mtab th:first-child,.mtab td:first-child{text-align:left}.mtab td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}.mtab tr:last-child td{border-bottom:0}
 .bar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
@@ -445,7 +476,7 @@ details.seksjon:not([open])>summary h2{font-size:17px}
   <header class="top">
     <div class="brand">
       <div class="logo"><div class="mark" aria-hidden="true">M</div><div class="wordmark">Morgenpuls</div></div>
-      <div class="dayctl"><button class="iconbtn" id="opensearch" aria-label="Søk i alt"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12.6" y1="12.6" x2="17" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Søk</span></button><span id="fresh" class="pill">Venter på data</span><select id="daysel" class="day" aria-label="Velg dag" hidden></select></div>
+      <div class="dayctl"><button class="iconbtn" id="hurtigknapp" aria-label="Logg noe" title="Logg noe"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="iconbtn" id="gatil" aria-label="Gå til" title="Gå til (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 6l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="iconbtn" id="opensearch" aria-label="Søk i alt"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12.6" y1="12.6" x2="17" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Søk</span></button><span id="fresh" class="pill">Venter på data</span><select id="daysel" class="day" aria-label="Velg dag" hidden></select></div>
     </div>
     <nav class="tabs" role="tablist" id="tabs">
       <button class="tab" role="tab" data-v="idag">I dag</button>
@@ -671,12 +702,22 @@ details.seksjon:not([open])>summary h2{font-size:17px}
     // kopien holder seg liten. Feiler en av dem, beholder vi den forrige utgaven
     // i stedet for å vise en tom samling.
     // Hentes parallelt: feed, notater og kort er flere megabyte til sammen.
-    await Promise.all((d.ekstra || []).map(async navn => {
-      let docs = null;
-      try { const rr = await gh(`${R}/contents/bundle/${navn}.json?ref=${BRANCH}`, { raw: true }); if (rr.ok) docs = (await rr.json()).docs || {}; } catch {}
+    // ETag: en fil som ikke er endret siden sist, svarer 304 og lastes ikke ned på nytt
+    // (GitHub eksponerer ETag via CORS, og 304 teller ikke mot kvoten).
+    // Notater og kort brukes sjelden fra telefonen: de hentes etter resten, så det andre kommer først.
+    const ET = META.etag || (META.etag = {}), SIST = ["notater", "kort-vg3"];
+    const hentEn = async navn => {
+      let docs = null; const har = forrige[navn] && Object.keys(forrige[navn]).length;
+      try {
+        const rr = await gh(`${R}/contents/bundle/${navn}.json?ref=${BRANCH}`, { raw: true, headers: har && ET[navn] ? { "If-None-Match": ET[navn] } : {} });
+        if (rr.status === 304) docs = forrige[navn];
+        else if (rr.ok) { docs = (await rr.json()).docs || {}; const e = rr.headers.get("ETag"); if (e) ET[navn] = e; else delete ET[navn]; }
+      } catch {}
       BUNDLE.collections[navn] = docs || forrige[navn] || {};
       if (VENTER.delete(navn)) notify();
-    }));
+    };
+    await Promise.all(ekstra.filter(n => !SIST.includes(n)).map(hentEn));
+    await Promise.all(ekstra.filter(n => SIST.includes(n)).map(hentEn));
     await KV.set("bundle", BUNDLE);
     const cut = BUNDLE.generated_at || "";
     for (const [p, o] of Object.entries(OV)) if (o.t < cut && !Q.some(x => x.path === p)) delete OV[p];   // bundelen har tatt den igjen
@@ -961,12 +1002,13 @@ function renderHeader(){
   const dl = d => { const diff = dayNum() - dayNum(d); return diff === 0 ? "I dag" : diff === 1 ? "I går" : d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4); };
   sel.innerHTML = S.feeds.map((x,i) => `<option value="${i}" ${i===S.feedIdx?"selected":""}>${esc(dl(x.date))}</option>`).join("");
   const hi = f?.health?.items?.length, fi = f?.finance?.items?.length, ni = f?.world?.items?.length;
-  $("#n-helse").textContent = hi || ""; $("#n-finans").textContent = fi || ""; $("#n-nyheter").textContent = ni || "";
-  $("#n-verktoy").textContent = S.recipes.length || ""; const due = dueCount("geo") + dueCount("hist") + dueCount("own") + dueCount("vg3"); $("#n-laering").textContent = due ? due : "";
+  // Fanetall betyr «noe venter på deg». Antall studier og saker er ikke det, så de vises ikke her.
+  $("#n-helse").textContent = ""; $("#n-finans").textContent = ""; $("#n-nyheter").textContent = "";
+  $("#n-verktoy").textContent = ""; void hi; void fi; void ni; const due = dueCount("geo") + dueCount("hist") + dueCount("own") + dueCount("vg3"); $("#n-laering").textContent = due ? due : "";
 }
 
 /* ---------- render ---------- */
-function render(){ renderHeader(); if (S.view === "notater" && (editorFocused() || (N.importing && document.activeElement?.closest?.(".imp") && document.activeElement.matches("input:not([type=file]),textarea,select")) || (N.capturing && document.activeElement?.closest?.(".cap") && document.activeElement.matches("input:not([type=file]),textarea,select")))) return; if (S.view === "sok" && document.activeElement?.id === "gsearch") { const r = $("#sres"); if (r) r.innerHTML = searchResults(); return; } const m = $("#main");
+function render(){ renderHeader(); bunnlinje(); if (S.view === "notater" && (editorFocused() || (N.importing && document.activeElement?.closest?.(".imp") && document.activeElement.matches("input:not([type=file]),textarea,select")) || (N.capturing && document.activeElement?.closest?.(".cap") && document.activeElement.matches("input:not([type=file]),textarea,select")))) return; if (S.view === "sok" && document.activeElement?.id === "gsearch") { const r = $("#sres"); if (r) r.innerHTML = searchResults(); return; } const m = $("#main");
   const fn = {idag:vToday, helse:vHealth, finans:vFinance, marked:vMarked, nyheter:vWorld, verktoy:vTools, laering:vLearn, rapport:vRapport, notater:vNotes, sok:vSearch}[S.view];
   const vent = venterPaa(); if (vent) { m.innerHTML = `<section class="view">${henter(vent)}</section>`; return; }
   let html;
@@ -975,14 +1017,24 @@ function render(){ renderHeader(); if (S.view === "notater" && (editorFocused() 
   m.innerHTML = `<section class="view">${html}</section>`; etterTegning(m); }
 /* Etter hver tegning: underfanene ruller til valgt fane, brede tabeller blir kort, og panelene i
    Mine posisjoner blir sammenleggbare. Gjøres i DOM-en, så visningsfunksjonene trenger ikke vite om det. */
+/* Datoer fra dataene står som 2026-11-27. Vises som 27.11.2026, bare i synlig tekst:
+   attributter (data-dag, value) beholder ISO-formatet som koden regner med. */
+function isoTilNorsk(rot){
+  const w = document.createTreeWalker(rot, NodeFilter.SHOW_TEXT), re = /\b(20\d\d)-([01]\d)-([0-3]\d)\b/g, finn = /\b20\d\d-[01]\d-[0-3]\d\b/, nod = [];
+  while (w.nextNode()) if (finn.test(w.currentNode.nodeValue) && !w.currentNode.parentElement.closest("script,style,textarea,input,code")) nod.push(w.currentNode);
+  for (const n of nod) n.nodeValue = n.nodeValue.replace(re, "$3.$2.$1");
+}
 function etterTegning(m){
+  isoTilNorsk(m);
   m.querySelectorAll(".subtabs").forEach(t => {
     const a = t.querySelector(".primary");
     if (a && t.scrollWidth > t.clientWidth) t.scrollLeft = Math.max(0, a.getBoundingClientRect().left - t.getBoundingClientRect().left + t.scrollLeft - 16);
     const kant = () => t.classList.toggle("ruller", t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
     kant(); t.addEventListener("scroll", kant, {passive: true});
   });
-  if (S.view === "finans" && (S.finSub === "pos" || S.finSub === "trading" || !S.finSub)) seksjoner(m);
+  if ((S.view === "finans" && (S.finSub === "pos" || S.finSub === "trading" || !S.finSub)) || (S.view === "marked" && (S.mSub === "status" || S.mSub === "screener" || (S.mSub === "bredde" && S.bSub === "soner")))
+      || (S.view === "helse" && S.hSub === "studier") || S.view === "idag") seksjoner(m);
+  etiketter(m);
   kortTabeller(m);
 }
 function kortTabeller(m){
@@ -997,7 +1049,9 @@ function kortTabeller(m){
 }
 let kortT = null; addEventListener("resize", () => { clearTimeout(kortT); kortT = setTimeout(() => kortTabeller($("#main")), 150); });
 // Lukket som standard: det som er historikk eller bakgrunn. Resten er åpent. Bare avvik fra standarden lagres.
-const SEK_LUKKET = new Set(["egenkapital", "historikk", "fullførte handler", "avstand til pivot", "innsidekjøp (form 4)", "kelly på egen historikk", "implisitt volatilitet"]);
+const SEK_LUKKET = new Set(["egenkapital", "historikk", "fullførte handler", "avstand til pivot", "innsidekjøp (form 4)", "kelly på egen historikk", "implisitt volatilitet",
+  "sentiment og frykt", "kapitalstrøm", "sektorflyt over tid, 3 måneder", "sjangerstyrke over tid", "global bredde", "hvor i markedet", "aktivaklasser enkeltvis",
+  "kontekst", "følger", "temaer", "lagrede studier", "rentemøter og makrohendelser", "huskestue"]);
 const sekLes = () => { try { return JSON.parse(store.get("mp.sek") || "{}") || {}; } catch { return {}; } };
 function seksjoner(m){
   const lagret = sekLes();
@@ -1127,24 +1181,18 @@ function vToday(){
   <div class="hero-date"><div class="eyebrow">${esc(fmtDate(d))}</div><h1>${f ? esc(f.headline || "Dagens puls") : "Dagens puls"}</h1>
   ${f?.intro ? `<p class="muted">${esc(f.intro)}</p>` : ""}</div>
   ${skriveVarsel()}
-  <div class="tiles">
-    <button class="tile" data-go="helse"><span class="big tnum">${h?.items ? h.items.length : "–"}</span><span class="lab">studier i dag</span></button>
-    <button class="tile" data-go="finans"><span class="big tnum">${fi ? fi.items.length : "–"}</span><span class="lab">selskapssaker</span></button>
-    <button class="tile" data-go="nyheter"><span class="big tnum">${w ? w.items.length : "–"}</span><span class="lab">nyhetssaker</span></button>
-    <button class="tile" data-go="laering"><span class="big tnum">${S.Lloaded.geo || S.Lloaded.hist ? dueCount("geo") + dueCount("hist") + dueCount("own") + dueCount("vg3") : "–"}</span><span class="lab">kort i dag</span></button>
-  </div>
+  ${avviksfliser()}
   ${retningKort()}
   ${marketPulse()}
   ${kalCard()}
   ${dagsformCard()}
-  ${sporsmalCard()}
-  ${S.db ? varselPanel() : ""}
-  ${S.db ? journalCard() : ""}
+  ${pausert("sporsmal") ? "" : sporsmalCard()}
+  ${S.db && !pausert("journal") ? journalCard() : ""}
   ${S.trading ? `<button class="panel trline" data-go="trading"><span class="eyebrow">Trading</span><span class="tnum"><b class="${tone(S.trading.return_pct)}">${sgn(S.trading.return_pct, " %")}</b> <span class="muted">siden start</span></span><span class="muted tnum">${(S.trading.positions || []).length ? (S.trading.positions || []).map(p => `${esc(p.symbol)} ${sgn(p.pct, " %")}`).join(" · ") : "Ingen åpne posisjoner"}</span></button>` : ""}
-  ${top ? `<div class="stack"><div class="eyebrow">Dagens studie</div>${studyCard(top)}</div>` : ""}
-  ${fi?.items?.length ? `<div class="stack"><div class="spread"><div class="eyebrow">Fra selskapene dine</div><button class="btn small ghost" data-go="finans">Alle</button></div>${fi.items.slice(0,3).map(newsCard).join("")}</div>` : ""}
-  ${tpN ? `<div class="panel tp"><div>${wedges()}</div><div class="stack" style="flex:1;min-width:180px"><h3>Dagens huskestue</h3><p class="muted">${tpDone}/${tpN} besvart</p><div><button class="btn primary small" data-go="laering" data-sub="tp">${tpDone >= tpN ? "Se svarene" : "Spill"}</button></div></div></div>` : ""}
-  ${kilderPanel()}
+  ${top && !pausert("studie") ? `<div class="stack"><div class="eyebrow">Dagens studie</div>${studyCard(top)}</div>` : ""}
+  ${fi?.items?.length && !pausert("selskaper") ? `<div class="stack"><div class="spread"><div class="eyebrow">Fra selskapene dine</div><button class="btn small ghost" data-go="finans">Alle</button></div>${fi.items.slice(0,3).map(newsCard).join("")}</div>` : ""}
+  ${tpN && !pausert("huskestue") ? `<div class="panel tp"><div>${wedges()}</div><div class="stack" style="flex:1;min-width:180px"><h3>Dagens huskestue</h3><p class="muted">${tpDone}/${tpN} besvart</p><div><button class="btn primary small" data-go="laering" data-sub="tp">${tpDone >= tpN ? "Se svarene" : "Spill"}</button></div></div></div>` : ""}
+  ${statusOmraade()}
   ${!f ? emptyFeed("oppdateringer") : ""}`;
 }
 
@@ -1184,8 +1232,8 @@ function followPanel(h){
 }
 function vHealth(){
   const sub = S.hSub === "form" || S.hSub === "sovn" ? "form" : S.hSub === "labb" ? "labb" : "studier";
-  const tabs = `<div class="subtabs">${[["studier","Studier"],["form","Form"],["labb","Labb"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-hsub="${k}">${l}</button>`).join("")}</div>`;
-  if (sub === "form") return `<div class="stack">${tabs}${vForm()}</div>`;
+  const tabs = `<div class="subtabs" role="tablist">${[["studier","Studier"],["form","Form"],["labb","Labb"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-hsub="${k}">${l}</button>`).join("")}</div>`;
+  if (sub === "form") return `<div class="stack">${tabs}${vForm()}${langeTrender()}</div>`;
   if (sub === "labb") return `<div class="stack">${tabs}${vLabb()}</div>`;
   return tabs + vStudier();
 }
@@ -1940,6 +1988,8 @@ async function nyInnsending(f){
   if (f.id === "planform") { await lagrePlan(); return true; }
   if (f.id === "beslform") { await lagreBeslutning(); f.reset(); return true; }
   if (f.id === "arkform") { await lagreArk(); return true; }
+  if (f.id === "hl-merk") { await hurtigMerk(); return true; }
+  if (f.id === "hl-besl") { await hurtigBesl(); return true; }
   if (f.id === "vedform") { await retNyePunkter(); f.reset(); return true; }
   if (f.id === "koeform") { await retPlanleggKoe(); return true; }
   if (f.id === "pmform") { await retLagrePremortem(); return true; }
@@ -2000,7 +2050,7 @@ function merkPanel(){
   const a = NY.merkAnalyse, m = NY.merk.slice().sort((x, y) => String(y.dag).localeCompare(String(x.dag))).slice(0, 8);
   const rader = a ? (a.resultater || []) : [];
   const tbl = r => `<div class="eyebrow">${esc(r.navn)} · ${r.netter} netter${r.overlapp_andre_merkinger ? " · " + r.overlapp_andre_merkinger + " overlapper andre merkinger" : ""}</div>
-    <div class="tblwrap"><table class="tbl"><thead><tr><th>Mål</th><th>Med</th><th>Uten</th><th>Forskjell</th><th>90 % intervall</th></tr></thead><tbody>${r.malinger.map(x => x.vises ? `<tr><td>${esc(x.navn)}</td><td class="tnum">${nTall(x.snitt_med, 1)} <span class="muted">(${x.n_med})</span></td><td class="tnum">${nTall(x.snitt_uten, 1)} <span class="muted">(${x.n_uten})</span></td><td class="tnum"><b>${x.diff > 0 ? "+" : ""}${nTall(x.diff, 1)}</b></td><td class="tnum">${x.ki90 ? nTall(x.ki90[0], 1) + " til " + nTall(x.ki90[1], 1) : `<span class="muted">fra 5 netter</span>`}</td></tr>` : `<tr><td>${esc(x.navn)}</td><td colspan="4" class="muted">for få netter (${x.n_med})</td></tr>`).join("")}</tbody></table></div>`;
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Mål</th><th>Med</th><th>Uten</th><th>Forskjell</th><th>90 % intervall</th></tr></thead><tbody>${r.malinger.map(x => x.vises ? `<tr><td>${esc(x.navn)}</td><td class="tnum">${nTall(x.snitt_med, 1)} <span class="muted">(${x.n_med})</span></td><td class="tnum">${nTall(x.snitt_uten, 1)} <span class="muted">(${x.n_uten})</span></td><td class="tnum"><b>${x.diff > 0 ? "+" : ""}${nTall(x.diff, 1)}</b></td><td class="tnum">${x.ki90 ? nTall(x.ki90[0], 1) + " til " + nTall(x.ki90[1], 1) : `<span class="muted">fra 5 netter</span>`}</td></tr>` : `<tr><td>${esc(x.navn)}</td><td colspan="4" class="muted">${(() => { const mm = Math.max(0, (a?.regler?.min_med ?? 5) - x.n_med), mu = Math.max(0, (a?.regler?.min_uten ?? 5) - x.n_uten); return mm || mu ? "trenger " + [mm ? mm + " netter til med" : "", mu ? mu + " uten" : ""].filter(Boolean).join(" og ") : "for få netter"; })()} (nå ${x.n_med} med, ${x.n_uten} uten)</td></tr>`).join("")}</tbody></table></div>`;
   return `<div class="panel stack"><h2>Merkinger mot natta etter</h2>
     <form id="merkform" class="stack"><div class="row"><input id="mk-dag" class="txt" type="date" value="${osloDate()}" required><select id="mk-type" class="txt">${Object.entries(MERK).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
       <input id="mk-verdi" class="txt" type="number" step="any" min="0" placeholder="Enheter (alkohol)" style="flex:1;min-width:110px"><input id="mk-tid" class="txt" type="time" title="Siste kopp (koffein)" style="min-width:100px"></div>
@@ -2183,11 +2233,13 @@ function linjeGraf(datoer, linjer, o = {}){
     arr.forEach((v, i) => { if (v == null) { pen = false; return; } p += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
     return `<path d="${p}" fill="none" stroke="${farge}" stroke-width="${bredde || 1.8}" stroke-linejoin="round"/>`; };
   const niv = v => `<line x1="${pad}" y1="${y(v).toFixed(1)}" x2="${w - 8}" y2="${y(v).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="2" y="${(y(v) + 4).toFixed(1)}" font-size="10" fill="var(--muted)">${esc(nTall(v, o.des ?? 0))}</text>`;
+  // Uten faste nivålinjer får grafen største og minste verdi som akseetikett
+  const skala = (o.niv || []).length ? "" : [hi, lo].map(v => `<text x="2" y="${(y(v) + (v === hi ? 10 : -2)).toFixed(1)}" font-size="10" fill="var(--muted)">${esc(nTall(v, o.des ?? 0))}</text>`).join("");
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="height:auto;max-height:280px;display:block" role="img" aria-label="${esc(o.tittel || "Graf")}">
-    ${(o.niv || []).map(niv).join("")}${L.map(l => sti(l.v, l.farge, l.bredde)).join("")}
+    ${skala}${(o.niv || []).map(niv).join("")}${L.map(l => sti(l.v, l.farge, l.bredde)).join("")}
     <text x="${pad}" y="${h - 2}" font-size="10" fill="var(--muted)">${esc(aksDato(d[0]))}</text>
     <text x="${w - 8}" y="${h - 2}" font-size="10" fill="var(--muted)" text-anchor="end">${esc(aksDato(d[d.length - 1]))}</text></svg>
-    ${L.length > 1 ? `<div class="row" style="gap:12px;flex-wrap:wrap;font-size:12px">${L.map(l => `<span><span aria-hidden="true" style="display:inline-block;width:14px;height:3px;background:${l.farge};vertical-align:middle;margin-right:4px"></span>${esc(l.navn)}</span>`).join("")}</div>` : ""}`;
+    ${L.filter(l => l.navn).length > 1 ? `<div class="row" style="gap:12px;flex-wrap:wrap;font-size:12px">${L.filter(l => l.navn).map(l => `<span><span aria-hidden="true" style="display:inline-block;width:14px;height:3px;background:${l.farge};vertical-align:middle;margin-right:4px"></span>${esc(l.navn)}</span>`).join("")}</div>` : ""}`;
 }
 /* Akseetikett med år: grafene spenner over år og tiår, så dag og måned alene er ikke nok. */
 const aksDato = s => { s = String(s || ""); return s.length === 7 ? s.slice(5, 7) + "." + s.slice(0, 4) : s.length >= 10 ? s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(2, 4) : "–"; };
@@ -2628,10 +2680,194 @@ function retningKort(){
     ${merker.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${merker.map(([c, t]) => `<span class="mac ${c}">${esc(t)}</span>`).join("")}</div>` : ""}</button>`;
 }
 
+/*HELSE-START*/
+/* Helse: ren logikk uten DOM, testet i tools/tester/test_helse.cjs.
+   HRV etter Australian Institute of Sport (2023): lnRMSSD per natt, 7-dagers snitt (minst 3 netter),
+   typisk verdi er snittet av de 60 foregående dagene, og normalbåndet er ± 0,5 standardavvik
+   (den minste meningsfulle endringen). Ingen «klar/ikke klar»-dom, bare innenfor, over eller under. */
+function helseSnitt(a){ const v = a.filter(x => x != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; }
+function helseSd(a){ const v = a.filter(x => x != null); if (v.length < 2) return null; const m = helseSnitt(v); return Math.sqrt(v.reduce((p, c) => p + (c - m) ** 2, 0) / (v.length - 1)); }
+function helseDager(fra, til){ const ut = []; const d = new Date(fra + "T12:00:00Z"), s = new Date(til + "T12:00:00Z"); while (d <= s) { ut.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); } return ut; }
+/* per: {dag: tall}. Gir én rad per dag fra første måling: snitt7 (ms), lav og hoy (ms) og status. */
+function hrvAis(per, til){
+  const dager = Object.keys(per).filter(d => per[d] != null && per[d] > 0).sort(); if (!dager.length) return [];
+  const alle = helseDager(dager[0], til || dager[dager.length - 1]), ln = alle.map(d => per[d] > 0 ? Math.log(per[d]) : null);
+  return alle.map((dag, i) => {
+    const s7 = ln.slice(Math.max(0, i - 6), i + 1).filter(x => x != null), base = ln.slice(Math.max(0, i - 60), i).filter(x => x != null);
+    const v = s7.length >= 3 ? helseSnitt(s7) : null, m = base.length >= 14 ? helseSnitt(base) : null, sd = base.length >= 14 ? helseSd(base) : null;
+    const lav = m != null && sd != null ? m - 0.5 * sd : null, hoy = m != null && sd != null ? m + 0.5 * sd : null;
+    return {dag, snitt7: v == null ? null : Math.exp(v), lav: lav == null ? null : Math.exp(lav), hoy: hoy == null ? null : Math.exp(hoy),
+            status: v == null || lav == null ? null : v < lav ? "under" : v > hoy ? "over" : "innenfor"};
+  });
+}
+/* Egen normal for et tall: snitt ± 1 standardavvik over de 28 dagene før siste verdi (minst 10). */
+function egenNormal(per, dag, vindu = 28){
+  const foer = helseDager(new Date(new Date(dag + "T12:00:00Z").getTime() - vindu * 864e5).toISOString().slice(0, 10), new Date(new Date(dag + "T12:00:00Z").getTime() - 864e5).toISOString().slice(0, 10)).map(d => per[d]).filter(x => x != null);
+  if (foer.length < 10) return null;
+  const m = helseSnitt(foer), sd = helseSd(foer);
+  return {snitt: m, lav: m - sd, hoy: m + sd, n: foer.length};
+}
+/* Rullerende snitt over k dager, bare når minst min verdier finnes. */
+function rullSnitt(per, dager, k = 7, min = 3){ return dager.map((d, i) => { const v = dager.slice(Math.max(0, i - k + 1), i + 1).map(x => per[x]).filter(x => x != null); return v.length >= min ? helseSnitt(v) : null; }); }
+/*HELSE-END*/
+
+/* ---------- Navigasjon: bunnlinje på telefon, «Mer»-ark og «Gå til» ---------- */
+const BUNN = [["idag", "I dag"], ["helse", "Helse"], ["finans", "Posisjoner"], ["marked", "Marked"]];
+const MER = [["nyheter", "Nyheter"], ["verktoy", "Verktøy"], ["laering", "Læring"], ["rapport", "Rapport"], ["notater", "Notater"], ["sok", "Søk"]];
+const IKON = {idag: "M3 10.5 10 4l7 6.5V17H3z", helse: "M10 17s-6-3.6-6-8a3.5 3.5 0 0 1 6-2.4A3.5 3.5 0 0 1 16 9c0 4.4-6 8-6 8z", finans: "M3 16h14M5 13V9m4 4V5m4 8v-6m4 6V8",
+  marked: "M3 14l4-4 3 3 7-7M13 6h4v4", mer: "M4 6h12M4 10h12M4 14h12"};
+const ikon = k => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${IKON[k]}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function bunnlinje(){
+  let el = $("#bunn");
+  if (!el) { el = document.createElement("nav"); el.id = "bunn"; el.setAttribute("aria-label", "Hovednavigasjon"); document.body.appendChild(el); }
+  const merAktiv = MER.some(x => x[0] === S.view);
+  const due = dueCount("geo") + dueCount("hist") + dueCount("own") + dueCount("vg3");
+  el.innerHTML = BUNN.map(([v, l]) => `<button data-bunn="${v}" aria-current="${S.view === v ? "page" : "false"}">${ikon(v)}<span>${l}</span></button>`).join("")
+    + `<button data-bunn="mer" aria-current="${merAktiv ? "page" : "false"}" aria-haspopup="dialog">${ikon("mer")}<span>Mer${due ? ` <b class="bn">${due}</b>` : ""}</span></button>`;
+}
+function merArk(){
+  if ($("#merark")) { $("#merark").remove(); return; }
+  const d = document.createElement("div"); d.id = "merark"; d.className = "modal";
+  const due = dueCount("geo") + dueCount("hist") + dueCount("own") + dueCount("vg3");
+  d.innerHTML = `<div class="sheet stack" role="dialog" aria-label="Flere faner">
+    <div class="merrute">${MER.map(([v, l]) => `<button class="btn" data-mer="${v}">${l}${v === "laering" && due ? ` <span class="mac y">${due}</span>` : ""}</button>`).join("")}</div>
+    <div class="row" style="gap:8px"><button class="btn" data-mer="__palett" style="flex:1">Gå til …</button><button class="btn" data-mer="__status" style="flex:1">Status og oppsett</button></div>
+    <button class="btn ghost" data-mer="__lukk">Lukk</button></div>`;
+  d.addEventListener("click", e => { if (e.target === d) d.remove(); });
+  document.body.appendChild(d);
+}
+
+/* ---------- Status og oppsett: alt om datafriskhet, nøkler, kø og varsler på ett sted ---------- */
+function statusOmraade(){
+  const k = window.__mp?.ko?.() || {antall: 0}, u = window.__mp?.utloep?.() || {};
+  const fr = NY.friskhet?.kilder || [];
+  const gamle = fr.filter(x => x.status !== "ok" && x.status !== "ikke_satt_opp").length, ikkeOppsatt = fr.filter(x => x.status === "ikke_satt_opp").map(x => x.navn);
+  const nokkel = ["les", "skriv"].map(h => u[h]).filter(Boolean).sort((a, b) => a.dager - b.dager)[0];
+  const merker = [
+    [k.antall ? "r" : "g", k.antall ? k.antall + " venter på lagring" : "ingen ventende skrivinger"],
+    [gamle ? "y" : "g", gamle ? gamle + " kilder gamle eller feilet" : "kildene er ferske"],
+    nokkel ? [nokkel.dager < 14 ? "y" : "n", "nøkkel utløper om " + nokkel.dager + " d"] : null,
+    ikkeOppsatt.length ? ["n", "ikke satt opp: " + ikkeOppsatt.join(", ")] : null,
+  ].filter(Boolean);
+  return `<details class="panel" id="statusomr" ${S.statusApen ? "open" : ""}><summary style="cursor:pointer;list-style:none"><div class="spread"><b>Status og oppsett</b><span class="muted" style="font-size:12px">trykk for detaljer</span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${merker.map(([c, t]) => `<span class="mac ${c}">${esc(t)}</span>`).join("")}</div></summary>
+    <div class="stack" style="margin-top:12px">
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" id="aapnedata">Nøkler og kø</button><button class="btn small" id="aapnepalett">Gå til …</button>${k.feil ? `<span class="warn" style="font-size:13px">Siste feil: ${esc(k.feil)}</span>` : ""}</div>
+      ${pausePanel()}
+      ${S.db ? varselPanel() : ""}
+      ${kilderPanel()}
+    </div></details>`;
+}
+
+/* ---------- Pause per modul: forsvinner fra I dag og fanene, historikken står ---------- */
+const MODULER = [["huskestue", "Huskestue på I dag"], ["studie", "Dagens studie på I dag"], ["selskaper", "Selskapsnyheter på I dag"], ["sporsmal", "Spør dataene"],
+  ["journal", "Ukejournal"], ["kokk", "Kokk"], ["gitar", "Gitar"], ["beslutning", "Beslutninger"], ["retning", "Retning"]];
+const pausert = k => (S.config?.pausert || []).includes(k);
+function pausePanel(){
+  return `<div class="stack" style="gap:6px"><b style="font-size:14px">Moduler</b>
+    <p class="muted" style="font-size:12px;margin:0">En modul på pause forsvinner fra I dag og fanene. Ingenting slettes, og den kommer tilbake med historikken når du slår den på.</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${MODULER.map(([k, l]) => `<button class="chip ${pausert(k) ? "" : "on"}" data-pause="${k}" aria-pressed="${!pausert(k)}">${esc(l)}${pausert(k) ? " (pause)" : ""}</button>`).join("")}</div></div>`;
+}
+async function byttPause(k){
+  const l = (S.config?.pausert || []).slice(), i = l.indexOf(k);
+  if (i >= 0) l.splice(i, 1); else l.push(k);
+  await saveConfig({pausert: l});
+}
+
+/* ---------- Avviksfliser: tall mot egen normal, med minikurve ---------- */
+function helsePer(){
+  const hrv = {}, hvile = {}, steg = {}, sovn = {}, score = {};
+  for (const x of S.form || []) if (x.dag && x.hrv?.natt_snitt) hrv[x.dag] = x.hrv.natt_snitt;
+  for (const x of S.gdag || []) if (x.dag) { if (x.hvilepuls) hvile[x.dag] = x.hvilepuls; if (x.steg != null) steg[x.dag] = x.steg; }
+  for (const x of S.gsm || []) if (x.dag) { if (x.sovn_min) sovn[x.dag] = x.sovn_min / 60; if (x.score) score[x.dag] = x.score; }
+  for (const x of S.sovn || []) if (x.dag && x.minutter && sovn[x.dag] == null) sovn[x.dag] = x.minutter / 60;
+  return {hrv, hvile, steg, sovn, score};
+}
+function avviksfliser(){
+  const P = helsePer(), idag = osloDate(), fliser = [];
+  const siste = per => Object.keys(per).sort().pop();
+  const spark = (per, n = 30, band) => { const d = helseDager(new Date(Date.now() - (n - 1) * 864e5).toISOString().slice(0, 10), idag); return miniChart(d.map(x => per[x] ?? null), {w: 120, h: 28, band, label: "Siste " + n + " dager"}); };
+  const flis = (navn, verdi, enhet, normal, avvik, tekst, per, band, go) => `<button class="tile avvik ${avvik ? "ute" : ""}" data-go="${go}"${go === "helse" ? ' data-hsub="form"' : ""}>
+      <span class="lab">${esc(navn)}</span><span class="big tnum">${verdi}<small>${enhet}</small></span>
+      <span class="norm ${avvik ? "warn" : "muted"}">${esc(tekst)}</span>${per ? spark(per, 30, band) : ""}</button>`;
+  // HRV, 7-dagers snitt mot AIS-båndet
+  const h = hrvAis(P.hrv, idag).filter(r => r.snitt7 != null).pop();
+  if (h) fliser.push(flis("HRV, 7 dager", Math.round(h.snitt7), " ms", null, h.status && h.status !== "innenfor", h.lav ? `${h.status === "innenfor" ? "innenfor" : h.status} normalen ${Math.round(h.lav)}–${Math.round(h.hoy)}` : "for lite data til normalbånd", P.hrv, h.lav ? [h.lav, h.hoy] : null, "helse"));
+  for (const [navn, per, enhet, des, go] of [["Hvilepuls", P.hvile, " bpm", 0, "helse"], ["Søvn i natt", P.sovn, " t", 1, "helse"]]) {
+    const d = siste(per); if (!d || helseDager(d, idag).length > 4) continue;   // eldre enn tre dager: ingen flis
+    const n = egenNormal(per, d);
+    const v = per[d], ute = n && (v < n.lav || v > n.hoy);
+    fliser.push(flis(navn, nTall(v, des), enhet, n, ute, n ? (ute ? (v > n.hoy ? "over" : "under") + " normalen " : "normalen ") + nTall(n.lav, des) + "–" + nTall(n.hoy, des) + (d !== idag ? " · " + kortDato(d) : "") : "for lite data til normal", per, n ? [n.lav, n.hoy] : null, go));
+  }
+  // Skritt: 7-dagers snitt mot kohortreferansen 8 000 til 10 000 for personer under 60 år (Paluch 2022)
+  const sd = Object.keys(P.steg).sort().slice(-7).map(d => P.steg[d]);
+  if (sd.length >= 3) { const v = helseSnitt(sd); fliser.push(flis("Skritt, 7 dager", Math.round(v).toLocaleString("nb-NO"), "", null, v < 8000, v < 8000 ? "under referansen 8 000" : "over referansen 8 000", P.steg, [8000, 10000], "helse")); }
+  // Trading: avstand til dagsstoppen, bare når den betyr noe
+  const r = S.risiko;
+  if (r && r.margin_til_dagsstopp != null) fliser.push(`<button class="tile avvik ${r.margin_til_dagsstopp < 2 ? "ute" : ""}" data-go="finans"><span class="lab">Dagsstopp</span><span class="big tnum">${nTall(r.margin_til_dagsstopp, 1)}<small> pp</small></span><span class="norm ${r.margin_til_dagsstopp < 2 ? "warn" : "muted"}">margin til −5 %</span></button>`);
+  if (!fliser.length) return "";
+  return `<div class="avviksfliser">${fliser.slice(0, 5).join("")}</div>`;
+}
+
+/* ---------- Lange trender i Helse, Form ---------- */
+function langeTrender(){
+  const P = helsePer(), idag = osloDate();
+  const forste = Object.keys(P.hvile).concat(Object.keys(P.hrv)).sort()[0]; if (!forste) return "";
+  const dager = helseDager(forste, idag);
+  const valg = [["90d", "90 dager", 91], ["alt", "Alt", 0]], fra = periodeFra("trend", dager, valg, "90d");
+  const ais = hrvAis(P.hrv, idag), aisPer = Object.fromEntries(ais.map(r => [r.dag, r]));
+  const vo2 = (NY.vo2 || []).slice().sort((a, b) => String(a.dag).localeCompare(String(b.dag)));
+  const sporter = [...new Set(vo2.map(x => x.sport).filter(Boolean))];
+  const graf = (tittel, linjer, o) => `<b style="font-size:14px">${tittel}</b>${linjeGraf(dager, linjer, {fra, ...o})}`;
+  return `<div class="panel stack"><div class="spread"><h2>Lange trender</h2>${periodeValg("trend", valg, "90d")}</div>
+    ${graf("HRV, 7-dagers snitt mot normalbåndet", [{v: dager.map(d => aisPer[d]?.snitt7 ?? null), farge: "var(--accent)", navn: "7 d snitt (ms)"}, {v: dager.map(d => aisPer[d]?.lav ?? null), farge: "var(--muted)", navn: "normalbånd", bredde: 1}, {v: dager.map(d => aisPer[d]?.hoy ?? null), farge: "var(--muted)", navn: "", bredde: 1}], {tittel: "HRV mot normalbånd"})}
+    ${graf("Hvilepuls, 7-dagers snitt", [{v: rullSnitt(P.hvile, dager), farge: "var(--accent)", navn: "bpm"}], {tittel: "Hvilepuls"})}
+    ${graf("Søvn, 7-dagers snitt (timer)", [{v: rullSnitt(P.sovn, dager), farge: "#2f6fdb", navn: "timer"}], {niv: [7], des: 1, tittel: "Søvn"})}
+    ${graf("Skritt, 7-dagers snitt", [{v: rullSnitt(P.steg, dager), farge: "#1f8a4c", navn: "skritt"}], {niv: [8000, 10000], tittel: "Skritt"})}
+    ${sporter.length ? `<b style="font-size:14px">VO2max per sport</b><div class="row" style="gap:12px;flex-wrap:wrap">${sporter.map(sp => { const v = vo2.filter(x => x.sport === sp).slice(-5).map(x => x.vo2max).sort((a, b) => a - b); return `<span class="mac n">${esc(garminNb(sp))}: <b>${nTall(v[Math.floor(v.length / 2)], 1)}</b> <small>median siste ${v.length}</small></span>`; }).join("")}</div>` : ""}
+    <p class="muted" style="font-size:12px;margin:0">HRV etter Australian Institute of Sport: lnRMSSD, 7-dagers snitt mot 60-dagers normal ± 0,5 standardavvik. Garmin oppgir ikke målevinduet, så tallene kan bare sammenlignes med seg selv. Skrittreferansen 8 000 til 10 000 er en sammenheng i kohortstudier med hoftemålere, ikke et mål for deg.</p></div>`;
+}
+
+/* ---------- Hurtiglogg: «+» åpner de vanligste registreringene ---------- */
+function hurtigArk(){
+  if ($("#hurtig")) { $("#hurtig").remove(); return; }
+  const d = document.createElement("div"); d.id = "hurtig"; d.className = "modal";
+  d.innerHTML = `<div class="sheet stack" role="dialog" aria-label="Logg noe">
+    <div class="spread"><h2 style="margin:0">Logg</h2><button class="btn small ghost" data-hl="lukk">Lukk</button></div>
+    <form id="hl-merk" class="stack" style="gap:6px"><b style="font-size:14px">Merking</b>
+      <div class="row" style="gap:6px"><select id="hl-type" class="txt" style="flex:1" aria-label="Type">${Object.entries(MERK).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+        <input id="hl-verdi" class="txt" style="width:90px" inputmode="decimal" placeholder="Enheter" aria-label="Antall enheter (alkohol)"><input id="hl-tid" class="txt" type="time" style="width:110px" aria-label="Klokkeslett (koffein)"></div>
+      <div class="row" style="gap:6px"><input id="hl-dag" class="txt" type="date" value="${osloDate()}" aria-label="Dato" style="flex:1"><button class="btn primary small" type="submit">Lagre merking</button></div></form>
+    <form id="hl-besl" class="stack" style="gap:6px"><b style="font-size:14px">Beslutning</b>
+      <input id="hl-btit" class="txt" maxlength="160" placeholder="Hva ble bestemt" aria-label="Hva ble bestemt">
+      <input id="hl-bgrunn" class="txt" maxlength="400" placeholder="Hvorfor (valgfritt)" aria-label="Hvorfor">
+      <div class="row" style="gap:6px"><input id="hl-brev" class="txt" type="date" aria-label="Revideres" style="flex:1" title="Når skal du sjekke hvordan det gikk?"><button class="btn primary small" type="submit">Lagre beslutning</button></div></form>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-hl="fangst" style="flex:1">Hurtigfangst til notater</button><button class="btn" data-hl="journal" style="flex:1">Ukejournal</button></div></div>`;
+  d.addEventListener("click", e => { if (e.target === d) d.remove(); });
+  document.body.appendChild(d);
+}
+async function hurtigMerk(){
+  const g = id => $("#" + id)?.value.trim(); const dag = g("hl-dag"), type = g("hl-type");
+  if (!dag || !type || !S.db) { toast("Velg dato og type"); return; }
+  const o = {dag, type, opprettet: new Date().toISOString(), date: dag};
+  if (type === "alkohol") { const v = g("hl-verdi"); if (v === "" || v == null || isNaN(Number(v.replace(",", ".")))) { toast("Skriv antall enheter, 0 hvis ingen"); return; } o.verdi = Number(v.replace(",", ".")); }
+  if (type === "koffein") { const t = g("hl-tid"); if (!/^\d{2}:\d{2}$/.test(t || "")) { toast("Velg klokkeslett for siste kopp"); return; } o.tid = t; }
+  try { await S.db.doc("merkinger/" + dag + "-" + type + "-" + Date.now().toString(36)).set(o); toast("Merking lagret"); $("#hurtig")?.remove(); } catch (err) { toast(writeErr(err)); }
+}
+async function hurtigBesl(){
+  const g = id => $("#" + id)?.value.trim(); const tittel = g("hl-btit"); if (!tittel || !S.db) { toast("Skriv hva som ble bestemt"); return; }
+  const o = {tittel, begrunnelse: g("hl-bgrunn") || "", forventet: "", kategori: "annet", dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString()};
+  if (g("hl-brev")) o.revideres = g("hl-brev");
+  try { await S.db.doc("beslutning/" + osloDate() + "-" + Date.now().toString(36)).set(o); toast("Beslutning logget"); $("#hurtig")?.remove(); } catch (err) { toast(writeErr(err)); }
+}
+/* Felt uten synlig etikett får plassholderen som etikett for skjermlesere. */
+function etiketter(m){ m.querySelectorAll("input:not([type=hidden]):not([aria-label]),select:not([aria-label]),textarea:not([aria-label])").forEach(e => { if (e.closest("label") || (e.id && document.querySelector(`label[for="${e.id}"]`))) return; const t = e.getAttribute("placeholder") || e.getAttribute("title") || e.name; if (t) e.setAttribute("aria-label", t); }); }
+
 /*NYTT-END*/
 function vTools(){
-  const sub = ["kokk","gitar","beslutning","retning"].includes(S.vkSub) ? S.vkSub : "kokk";
-  const tabs = `<div class="subtabs">${[["kokk","Kokk"],["gitar","Gitar"],["beslutning","Beslutninger"],["retning","Retning"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-vksub="${k}">${l}</button>`).join("")}</div>`;
+  const faner = [["kokk","Kokk"],["gitar","Gitar"],["beslutning","Beslutninger"],["retning","Retning"]].filter(([k]) => !pausert(k));
+  const sub = faner.some(x => x[0] === S.vkSub) ? S.vkSub : (faner[0] || ["kokk"])[0];
+  const tabs = `<div class="subtabs" role="tablist">${faner.map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-vksub="${k}">${l}</button>`).join("")}</div>`;
   const body = sub === "gitar" ? vGuitar() : sub === "beslutning" ? vBeslutning() : sub === "retning" ? vRetning() : vKitchen();
   return `<div class="stack">${tabs}${body}</div>`;
 }
@@ -2796,7 +3032,7 @@ function dagsformCard(){
   const f = dagsform();
   if (!f.tekst && !f.logg) return "";
   return `<button class="panel" data-go="helse" data-hsub="form" style="width:100%;text-align:left;cursor:pointer;border:1px solid var(--line)">
-    <div class="eyebrow">Dagsform</div>${f.tekst ? `<div style="font-size:15px">${esc(f.tekst)}</div>` : ""}${f.logg ? `<div class="muted" style="font-size:13px">${esc(f.logg)}</div>` : ""}</button>`;
+    <div class="spread"><div class="eyebrow">Dagsform</div><span class="muted" style="font-size:12px">Helse, Form ›</span></div>${f.tekst ? `<div style="font-size:15px">${esc(f.tekst)}</div>` : ""}${f.logg ? `<div class="muted" style="font-size:13px">${esc(f.logg)}</div>` : ""}</button>`;
 }
 /* Markedskortet paa I dag: samme bilde og samme ord som Marked, Naa, bare kortere.
    Kortet leser markedsbildet som koden har regnet (tools/markedsbilde.py). Faller tilbake
@@ -4794,6 +5030,15 @@ document.addEventListener("click", async e => {
   const fv = t.closest("[data-forsok]"); if (fv) { S.fValgt = fv.dataset.forsok; S.fNy = false; render(); return true; }
   if (t.id === "f-nytt") { S.fNy = true; render(); return true; }
   if (t.id === "f-avbryt") { S.fNy = false; render(); return true; }
+  const bn = t.closest("[data-bunn]"); if (bn) { if (bn.dataset.bunn === "mer") merArk(); else go(bn.dataset.bunn); return true; }
+  const mr = t.closest("[data-mer]"); if (mr) { const v = mr.dataset.mer; $("#merark")?.remove();
+    if (v === "__palett") palettApne(); else if (v === "__status") { S.statusApen = true; go("idag"); setTimeout(() => $("#statusomr")?.scrollIntoView({block: "start"}), 60); } else if (v !== "__lukk") go(v); return true; }
+  const hl = t.closest("[data-hl]"); if (hl) { const v = hl.dataset.hl; $("#hurtig")?.remove();
+    if (v === "fangst") { go("notater"); N.open = null; N.importing = false; N.capturing = true; render(); } else if (v === "journal") { go("rapport"); } return true; }
+  const pz = t.closest("[data-pause]"); if (pz) { byttPause(pz.dataset.pause); return true; }
+  if (t.closest("#hurtigknapp")) { hurtigArk(); return true; }
+  if (t.closest("#gatil") || t.closest("#aapnepalett")) { palettApne(); return true; }
+  if (t.closest("#aapnedata")) { document.querySelector(".mpbar")?.click(); return true; }
   const rs2 = t.closest("[data-retsub]"); if (rs2) { S.retSub = rs2.dataset.retsub; store.set("mp.retsub", S.retSub); render(); return true; }
   const vg = t.closest("[data-vgjort]"); if (vg) { retGjort(vg.dataset.vgjort); return true; }
   const vs = t.closest("[data-vsort]"); if (vs) { const [id, liste] = vs.dataset.vsort.split(":"); retEndrePunkt(id, {liste}); return true; }
@@ -5045,7 +5290,7 @@ async function boot(){
   db.collection("kalender").orderBy("date", "desc").limit(1).onSnapshot(snap => { S.kal = snap.docs[0] ? thaw(snap.docs[0]) : null; if (S.view === "idag") render(); }, () => {});
   db.doc("effekt/oversikt").onSnapshot(s2 => { S.effekt = s2.exists ? thaw(s2) : null; if (inV("uke") && S.ukeSub === "endringer") render(); }, () => {});
   db.collection("debrief").orderBy("uke", "desc").limit(26).onSnapshot(snap => { S.debriefer = snap.docs.map(d => thaw(d)); const n = $("#n-rapport"); const venter = S.debriefer.filter(x => x.status !== "ferdig" && (x.hendelser || []).length >= (x.krav_hendelser || 3)).length; if (n) n.textContent = venter || ""; if (inV("uke")) render(); }, () => {});
-  db.collection("helse").orderBy("dag", "desc").limit(500).onSnapshot(snap => {
+  db.collection("helse").orderBy("dag", "desc").limit(5000).onSnapshot(snap => {
     const alle = snap.docs.map(d => thaw(d));
     S.sovn = alle.filter(d => d.vinduer);
     // HRV som kom etter at form-filen var skrevet, ligger i egen fil (type hrv). Slås sammen per dag.
