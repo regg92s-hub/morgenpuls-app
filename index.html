@@ -741,7 +741,11 @@ details.seksjon:not([open])>summary h2{font-size:17px}
     if (!el) { el = document.createElement("button"); el.className = "mpbar"; el.type = "button"; el.onclick = settings; document.body.appendChild(el); }
     let cls = old() ? "old" : "", txt = "Data " + fmt(BUNDLE.generated_at);
     if (Q.length && saving) { cls = "busy"; txt = "Lagrer" + (Q.length > 1 ? " " + Q.length : "") + "…"; }
-    else if (Q.length) { cls = "err"; txt = Q.length + " venter på nett"; }
+    else if (Q.length) {
+      // Det eldste i køen avgjør: over ett døgn er det ikke lenger «venter på nett», da er noe galt.
+      const eldste = Math.min(...Q.map(x => x.t || now())), timer = (now() - eldste) / 36e5;
+      cls = "err"; txt = timer > 24 ? Q.length + " ikke lagret siden " + new Date(eldste).toLocaleDateString("nb-NO", { day: "2-digit", month: "2-digit" }) : Q.length + " venter på nett";
+    }
     el.className = "mpbar " + cls; el.innerHTML = `<i></i><span>${esc(txt)}</span>`;
   }
 
@@ -879,7 +883,9 @@ details.seksjon:not([open])>summary h2{font-size:17px}
   }
   async function gjenopprett(path, sha) { const d = await hentVersjon(path, sha); await write(path, "set", d); return d; }
 
-  window.__mp = { refresh, pump, pull, historikk, hentVersjon, gjenopprett, utloep: () => { const o = {}; for (const k of ["les", "skriv"]) { const e = utloep(k); o[k] = e ? { dato: String(e).slice(0, 10), dager: dagerTil(e) } : null; } return o; },
+  // Køstatus for appen: antall som venter, når det eldste ble lagt i køen, og siste feilmelding.
+  const ko = () => ({ antall: Q.length, eldste: Q.length ? Math.min(...Q.map(x => x.t || now())) : null, feil: lastErr });
+  window.__mp = { ko, refresh, pump, pull, historikk, hentVersjon, gjenopprett, utloep: () => { const o = {}; for (const k of ["les", "skriv"]) { const e = utloep(k); o[k] = e ? { dato: String(e).slice(0, 10), dager: dagerTil(e) } : null; } return o; },
     venter: navn => VENTER.has(navn),
     state: () => ({ head: META.head, bundle: BUNDLE.generated_at, kø: Q.length, overlay: Object.keys(OV).length, feil: lastErr }) };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
@@ -893,9 +899,16 @@ const $ = (s, el = document) => el.querySelector(s);
 /* Gammel historikk ble skrevet med aa, oe og ae i stedet for å, ø og æ. Filene er historikk og
    skrives aldri om, så teksten rettes her ved visning. Ordbok, ikke mønster: bare hele ord som
    står i listen byttes, slik at egennavn som Bioextrax, Boeing og Cboe står urørt. */
-const NB_ORD = {aa:"å",aapen:"åpen",aapenbart:"åpenbart",aapent:"åpent",aapne:"åpne",aapner:"åpner",aar:"år",aarene:"årene",aarlig:"årlig",aarsak:"årsak",aarsaken:"årsaken",anslaa:"anslå",anslaatt:"anslått",avstaand:"avstand",baade:"både",baere:"bære",baerer:"bærer",beloep:"beløp",beroert:"berørt",blaa:"blå",boelge:"bølge",boer:"bør",boers:"børs",boersen:"børsen",boersmeldinger:"børsmeldinger",daarlig:"dårlig",daarligere:"dårligere",doed:"død",doegn:"døgn",doegnene:"døgnene",doegnet:"døgnet",faa:"få",faar:"får",foede:"føde",foeles:"føles",foelge:"følge",foelgende:"følgende",foelger:"følger",foelsom:"følsom",foer:"før",foerst:"først",foerste:"første",foert:"ført",forsoek:"forsøk",forsoeker:"forsøker",forsoeket:"forsøket",forstaa:"forstå",forstaar:"forstår",froe:"frø",gaar:"går",gaatt:"gått",gjennomfoert:"gjennomført",gjennomsnittsmaal:"gjennomsnittsmål",gjoer:"gjør",gjoere:"gjøre",graa:"grå",groenn:"grønn",haandheves:"håndheves",haandterer:"håndterer",hoere:"høre",hoey:"høy",hoeyde:"høyde",hoeye:"høye",hoeyere:"høyere",hoeyest:"høyest",hoeyeste:"høyeste",hoeyre:"høyre",innfoert:"innført",innsidekjoep:"innsidekjøp",kjoep:"kjøp",kjoeper:"kjøper",kjoepet:"kjøpet",kjoepsraad:"kjøpsråd",kjoepsside:"kjøpsside",kjoepssignal:"kjøpssignal",kjoering:"kjøring",kjoeringen:"kjøringen",kjoeringene:"kjøringene",kjoeringer:"kjøringer",laere:"lære",laering:"læring",loenn:"lønn",loep:"løp",loeping:"løping",loesning:"løsning",loesningen:"løsningen",loest:"løst",loev:"løv",maa:"må",maal:"mål",maalene:"målene",maaler:"måler",maaleren:"måleren",maalet:"målet",maaling:"måling",maalinger:"målinger",maalmappen:"målmappen",maalt:"målt",maaned:"måned",maaneden:"måneden",maaneder:"måneder",maanedlig:"månedlig",maanedlige:"månedlige",maaneds:"måneds",maanedsrad:"månedsrad",maanedsradene:"månedsradene",maanedsslutt:"månedsslutt",maate:"måte",maaten:"måten",morgenkjoering:"morgenkjøring",naa:"nå",naadd:"nådd",naar:"når",naer:"nær",naerheten:"nærheten",naerme:"nærme",naermere:"nærmere",naermest:"nærmest",nivaa:"nivå",nivaaer:"nivåer",nivaaet:"nivået",noekkel:"nøkkel",noekkelen:"nøkkelen",noekler:"nøkler",oeke:"øke",oeker:"øker",oekning:"økning",oekonomi:"økonomi",oekonomisk:"økonomisk",oekt:"økt",oekter:"økter",oenske:"ønske",oensker:"ønsker",oensket:"ønsket",oevelse:"øvelse",oevelser:"øvelser",oeverste:"øverste",oevre:"øvre",oeye:"øye",oppfoelging:"oppfølging",oppfoelgingen:"oppfølgingen",paa:"på",paalitelig:"pålitelig",paaslag:"påslag",paavirker:"påvirker",paavirkning:"påvirkning",paavist:"påvist",raa:"rå",raad:"råd",raaolje:"råolje",raware:"råvare",rawarer:"råvarer",roed:"rød",roere:"røre",roeres:"røres",roert:"rørt",roeyk:"røyk",saa:"så",saann:"sånn",smaa:"små",soek:"søk",soeke:"søke",soeker:"søker",soelv:"sølv",soenn:"sønn",soevn:"søvn",soevnen:"søvnen",soevnlengde:"søvnlengde",soevnregularitet:"søvnregularitet",soevnscore:"søvnscore",soevnvinduer:"søvnvinduer",spoer:"spør",spoersmaal:"spørsmål",sporsmaal:"spørsmål",staa:"stå",staar:"står",stoerre:"større",stoerrelse:"størrelse",stoerst:"størst",stoette:"støtte",stoetter:"støtter",stoettet:"støttet",stoey:"støy",stressmaal:"stressmål",svaert:"svært",taale:"tåle",taaler:"tåler",tilfoert:"tilført",tilstaand:"tilstand",toem:"tøm",traad:"tråd",traadt:"trådt",tradingkjoering:"tradingkjøring",tradingkjoeringen:"tradingkjøringen",troett:"trøtt",ukjoerte:"ukjørte",uroert:"urørt",utfoert:"utført",utloep:"utløp",utloeper:"utløper",utloeser:"utløser",utloeses:"utløses",vaaken:"våken",vaakner:"våkner",vaar:"vår",vaer:"vær",vaere:"være",vaert:"vært"};
+/* Garmin og sportsdata kommer på engelsk. Oversettes der de vises, ikke globalt (studietitler er engelske). */
+const GARMIN_NB = {balanced: "balansert", unbalanced: "ubalansert", low: "lav", poor: "dårlig", fair: "middels", good: "god", excellent: "utmerket",
+  running: "løping", treadmill_running: "tredemølle", trail_running: "terrengløp", cycling: "sykling", road_biking: "landeveissykling", indoor_cycling: "innendørs sykling",
+  mountain_biking: "terrengsykling", virtual_ride: "virtuell sykling", strength_training: "styrke", walking: "gåing", hiking: "fottur", indoor_rowing: "roing innendørs",
+  rowing: "roing", lap_swimming: "svømming", open_water_swimming: "svømming i åpent vann", yoga: "yoga", cardio: "kondisjon", hiit: "intervaller", other: "annet", elliptical: "ellipsemaskin"};
+const garminNb = v => { const k = String(v ?? "").toLowerCase().trim(); return GARMIN_NB[k] || GARMIN_NB[k.replace(/\s+/g, "_")] || String(v ?? "").replace(/_/g, " ").toLowerCase(); };
+const NB_ORD = {styrketreningsoekter:"styrketreningsøkter",aa:"å",aapen:"åpen",aapenbart:"åpenbart",aapent:"åpent",aapne:"åpne",aapner:"åpner",aar:"år",aarene:"årene",aarlig:"årlig",aarsak:"årsak",aarsaken:"årsaken",anslaa:"anslå",anslaatt:"anslått",avstaand:"avstand",baade:"både",baere:"bære",baerer:"bærer",beloep:"beløp",beroert:"berørt",blaa:"blå",boelge:"bølge",boer:"bør",boers:"børs",boersen:"børsen",boersmeldinger:"børsmeldinger",daarlig:"dårlig",daarligere:"dårligere",doed:"død",doegn:"døgn",doegnene:"døgnene",doegnet:"døgnet",faa:"få",faar:"får",foede:"føde",foeles:"føles",foelge:"følge",foelgende:"følgende",foelger:"følger",foelsom:"følsom",foer:"før",foerst:"først",foerste:"første",foert:"ført",forsoek:"forsøk",forsoeker:"forsøker",forsoeket:"forsøket",forstaa:"forstå",forstaar:"forstår",froe:"frø",gaar:"går",gaatt:"gått",gjennomfoert:"gjennomført",gjennomsnittsmaal:"gjennomsnittsmål",gjoer:"gjør",gjoere:"gjøre",graa:"grå",groenn:"grønn",haandheves:"håndheves",haandterer:"håndterer",hoere:"høre",hoey:"høy",hoeyde:"høyde",hoeye:"høye",hoeyere:"høyere",hoeyest:"høyest",hoeyeste:"høyeste",hoeyre:"høyre",innfoert:"innført",innsidekjoep:"innsidekjøp",kjoep:"kjøp",kjoeper:"kjøper",kjoepet:"kjøpet",kjoepsraad:"kjøpsråd",kjoepsside:"kjøpsside",kjoepssignal:"kjøpssignal",kjoering:"kjøring",kjoeringen:"kjøringen",kjoeringene:"kjøringene",kjoeringer:"kjøringer",laere:"lære",laering:"læring",loenn:"lønn",loep:"løp",loeping:"løping",loesning:"løsning",loesningen:"løsningen",loest:"løst",loev:"løv",maa:"må",maal:"mål",maalene:"målene",maaler:"måler",maaleren:"måleren",maalet:"målet",maaling:"måling",maalinger:"målinger",maalmappen:"målmappen",maalt:"målt",maaned:"måned",maaneden:"måneden",maaneder:"måneder",maanedlig:"månedlig",maanedlige:"månedlige",maaneds:"måneds",maanedsrad:"månedsrad",maanedsradene:"månedsradene",maanedsslutt:"månedsslutt",maate:"måte",maaten:"måten",morgenkjoering:"morgenkjøring",naa:"nå",naadd:"nådd",naar:"når",naer:"nær",naerheten:"nærheten",naerme:"nærme",naermere:"nærmere",naermest:"nærmest",nivaa:"nivå",nivaaer:"nivåer",nivaaet:"nivået",noekkel:"nøkkel",noekkelen:"nøkkelen",noekler:"nøkler",oeke:"øke",oeker:"øker",oekning:"økning",oekonomi:"økonomi",oekonomisk:"økonomisk",oekt:"økt",oekter:"økter",oenske:"ønske",oensker:"ønsker",oensket:"ønsket",oevelse:"øvelse",oevelser:"øvelser",oeverste:"øverste",oevre:"øvre",oeye:"øye",oppfoelging:"oppfølging",oppfoelgingen:"oppfølgingen",paa:"på",paalitelig:"pålitelig",paaslag:"påslag",paavirker:"påvirker",paavirkning:"påvirkning",paavist:"påvist",raa:"rå",raad:"råd",raaolje:"råolje",raware:"råvare",rawarer:"råvarer",roed:"rød",roere:"røre",roeres:"røres",roert:"rørt",roeyk:"røyk",saa:"så",saann:"sånn",smaa:"små",soek:"søk",soeke:"søke",soeker:"søker",soelv:"sølv",soenn:"sønn",soevn:"søvn",soevnen:"søvnen",soevnlengde:"søvnlengde",soevnregularitet:"søvnregularitet",soevnscore:"søvnscore",soevnvinduer:"søvnvinduer",spoer:"spør",spoersmaal:"spørsmål",sporsmaal:"spørsmål",staa:"stå",staar:"står",stoerre:"større",stoerrelse:"størrelse",stoerst:"størst",stoette:"støtte",stoetter:"støtter",stoettet:"støttet",stoey:"støy",stressmaal:"stressmål",svaert:"svært",taale:"tåle",taaler:"tåler",tilfoert:"tilført",tilstaand:"tilstand",toem:"tøm",traad:"tråd",traadt:"trådt",tradingkjoering:"tradingkjøring",tradingkjoeringen:"tradingkjøringen",troett:"trøtt",ukjoerte:"ukjørte",uroert:"urørt",utfoert:"utført",utloep:"utløp",utloeper:"utløper",utloeser:"utløser",utloeses:"utløses",vaaken:"våken",vaakner:"våkner",vaar:"vår",vaer:"vær",vaere:"være",vaert:"vært"};
 const nbOrd = s => s.replace(/[A-Za-zÆØÅæøå]+/g, w => { const n = NB_ORD[w.toLowerCase()]; if (!n) return w; if (w === w.toUpperCase() && w !== w.toLowerCase()) return n.toUpperCase(); return w[0] === w[0].toUpperCase() ? n[0].toUpperCase() + n.slice(1) : n; });
-const esc = s => nbOrd(String(s ?? "")).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const utenStrek = t => String(t).replace(/\s*\u2014\s*/g, ": ").replace(/(\p{L}) \u2013 (\p{L})/gu, "$1: $2");
+const esc = s => nbOrd(utenStrek(String(s ?? "")).replace(/(\d)\.(\d+)(\s?(?:%|pp)(?![\w]))/g, "$1,$2$3")).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl = u => { try { const x = new URL(u); return (x.protocol === "https:" || x.protocol === "http:") ? x.href : ""; } catch { return ""; } };
 const osloDate = (d = new Date()) => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Oslo"}).format(d);
 const dayNum = (s = osloDate()) => { const [y,m,d] = s.split("-").map(Number); return Math.round(Date.UTC(y, m-1, d) / 864e5); };
@@ -956,7 +969,10 @@ function renderHeader(){
 function render(){ renderHeader(); if (S.view === "notater" && (editorFocused() || (N.importing && document.activeElement?.closest?.(".imp") && document.activeElement.matches("input:not([type=file]),textarea,select")) || (N.capturing && document.activeElement?.closest?.(".cap") && document.activeElement.matches("input:not([type=file]),textarea,select")))) return; if (S.view === "sok" && document.activeElement?.id === "gsearch") { const r = $("#sres"); if (r) r.innerHTML = searchResults(); return; } const m = $("#main");
   const fn = {idag:vToday, helse:vHealth, finans:vFinance, marked:vMarked, nyheter:vWorld, verktoy:vTools, laering:vLearn, rapport:vRapport, notater:vNotes, sok:vSearch}[S.view];
   const vent = venterPaa(); if (vent) { m.innerHTML = `<section class="view">${henter(vent)}</section>`; return; }
-  m.innerHTML = `<section class="view">${fn()}</section>`; etterTegning(m); }
+  let html;
+  try { html = fn(); }
+  catch (e) { console.error(e); html = `<div class="empty" role="alert"><b>Denne visningen feilet.</b><br><span class="muted" style="font-size:13px">${esc(String(e && e.message || e))}</span></div>`; }
+  m.innerHTML = `<section class="view">${html}</section>`; etterTegning(m); }
 /* Etter hver tegning: underfanene ruller til valgt fane, brede tabeller blir kort, og panelene i
    Mine posisjoner blir sammenleggbare. Gjøres i DOM-en, så visningsfunksjonene trenger ikke vite om det. */
 function etterTegning(m){
@@ -1110,8 +1126,9 @@ function vToday(){
   return `
   <div class="hero-date"><div class="eyebrow">${esc(fmtDate(d))}</div><h1>${f ? esc(f.headline || "Dagens puls") : "Dagens puls"}</h1>
   ${f?.intro ? `<p class="muted">${esc(f.intro)}</p>` : ""}</div>
+  ${skriveVarsel()}
   <div class="tiles">
-    <button class="tile" data-go="helse"><span class="big tnum">${h?.total ?? "–"}</span><span class="lab">nye studier</span></button>
+    <button class="tile" data-go="helse"><span class="big tnum">${h?.items ? h.items.length : "–"}</span><span class="lab">studier i dag</span></button>
     <button class="tile" data-go="finans"><span class="big tnum">${fi ? fi.items.length : "–"}</span><span class="lab">selskapssaker</span></button>
     <button class="tile" data-go="nyheter"><span class="big tnum">${w ? w.items.length : "–"}</span><span class="lab">nyhetssaker</span></button>
     <button class="tile" data-go="laering"><span class="big tnum">${S.Lloaded.geo || S.Lloaded.hist ? dueCount("geo") + dueCount("hist") + dueCount("own") + dueCount("vg3") : "–"}</span><span class="lab">kort i dag</span></button>
@@ -1123,7 +1140,7 @@ function vToday(){
   ${sporsmalCard()}
   ${S.db ? varselPanel() : ""}
   ${S.db ? journalCard() : ""}
-  ${S.trading ? `<button class="panel trline" data-go="trading"><span class="eyebrow">Trading</span><span class="tnum"><b>${usd(S.trading.equity)}</b> <span class="${tone(S.trading.return_pct)}">${sgn(S.trading.return_pct, " %")}</span></span><span class="muted tnum">${(S.trading.positions || []).length ? (S.trading.positions || []).map(p => `${esc(p.symbol)} ${sgn(p.pct, " %")}`).join(" · ") : "Ingen åpne posisjoner"}</span></button>` : ""}
+  ${S.trading ? `<button class="panel trline" data-go="trading"><span class="eyebrow">Trading</span><span class="tnum"><b class="${tone(S.trading.return_pct)}">${sgn(S.trading.return_pct, " %")}</b> <span class="muted">siden start</span></span><span class="muted tnum">${(S.trading.positions || []).length ? (S.trading.positions || []).map(p => `${esc(p.symbol)} ${sgn(p.pct, " %")}`).join(" · ") : "Ingen åpne posisjoner"}</span></button>` : ""}
   ${top ? `<div class="stack"><div class="eyebrow">Dagens studie</div>${studyCard(top)}</div>` : ""}
   ${fi?.items?.length ? `<div class="stack"><div class="spread"><div class="eyebrow">Fra selskapene dine</div><button class="btn small ghost" data-go="finans">Alle</button></div>${fi.items.slice(0,3).map(newsCard).join("")}</div>` : ""}
   ${tpN ? `<div class="panel tp"><div>${wedges()}</div><div class="stack" style="flex:1;min-width:180px"><h3>Dagens huskestue</h3><p class="muted">${tpDone}/${tpN} besvart</p><div><button class="btn primary small" data-go="laering" data-sub="tp">${tpDone >= tpN ? "Se svarene" : "Spill"}</button></div></div></div>` : ""}
@@ -1271,7 +1288,7 @@ function dagKort(){
     t("Snitt og makspuls", p, p && `${p.pmin != null ? Math.round(p.pmin) : "–"} / ${Math.round(p.pmaks)}<small> bpm</small>`, "laveste og høyeste i døgnet"),
     t("Aktive minutter", a, a && Math.round((a.imod || 0) + (a.ihoy || 0)) + "<small> min</small>", a && `${a.imod || 0} moderat, ${a.ihoy || 0} høy`, d.slice(-14).map(x => x.imod != null || x.ihoy != null ? (x.imod || 0) + (x.ihoy || 0) : null)),
     t("Skritt", st, st && Math.round(st.steg).toLocaleString("nb-NO"), "", rekke("steg")),
-    t("Søvnscore", s, s && Math.round(s.score) + "<small> av 100</small>", s?.scoreTekst ? esc(String(s.scoreTekst).toLowerCase()) : "", rekke("score")),
+    t("Søvnscore", s, s && Math.round(s.score) + "<small> av 100</small>", s?.scoreTekst ? esc(garminNb(s.scoreTekst)) : "", rekke("score")),
     t("Søvnfaser", f, f && fmtT(f.dyp) + "<small> dyp</small>", f && `REM ${fmtT(f.rem)}, lett ${fmtT(f.lett)}, våken ${fmtT(f.vaaken)}`),
     t("SpO2 og respirasjon i søvn", o, o && Math.round(o.spo2) + "<small> %</small>", o && o.resp != null ? Math.round(o.resp) + " pust/min" : ""),
   ].filter(Boolean);
@@ -1304,7 +1321,7 @@ function vForm(){
       <div class="spread"><h2>Dagsform</h2><span class="muted tnum" style="font-size:13px">${esc(siste.dag)}${alder > 1 ? ` · ${alder} d gammel` : ""}</span></div>
       <div class="tiles">
         <div class="tile static"><span class="big tnum">${sv ? fmtT(sv.sovn) : "–"}</span><span class="lab">søvn ${sv ? "natt til " + esc(sv.dag.slice(8) + "." + sv.dag.slice(5, 7)) : ""}</span></div>
-        <div class="tile static"><span class="big tnum">${hv ? Math.round(hv.hrv.natt_snitt) : "–"}<small> ms</small></span><span class="lab">HRV${hv?.hrv?.status ? ", " + esc(String(hv.hrv.status).toLowerCase()) : ""}</span></div>
+        <div class="tile static"><span class="big tnum">${hv ? Math.round(hv.hrv.natt_snitt) : "–"}<small> ms</small></span><span class="lab">HRV${hv?.hrv?.status ? ", " + esc(garminNb(hv.hrv.status)) : ""}</span></div>
         <div class="tile static"><span class="big tnum">${bb ? Math.round(bb.bb.hoy) : "–"}</span><span class="lab">Body Battery, høyest${bb?.bb?.lav != null ? " (lavest " + Math.round(bb.bb.lav) + ")" : ""}</span></div>
         <div class="tile static"><span class="big tnum">${S.sri && S.sri.sri != null && !S.sri.mistenkelig ? S.sri.sri.toFixed(0) : "–"}</span><span class="lab">søvnregularitet</span></div>
       </div>
@@ -1366,7 +1383,7 @@ function serieGrupper(d, felt, tittel, enhet){
   const dager = Math.max(0, ...[...navn].map(k => s.filter(x => (x[felt] || {})[k] != null).length));
   if (!rader.length) return `<div class="panel stack"><h2>${tittel}</h2><p class="muted" style="margin:0">Lagres daglig av motoren fra og med i dag og tegnes når det er tre dager (hittil ${dager}).</p></div>`;
   return `<div class="panel stack"><div class="spread"><h2>${tittel}</h2><span class="muted" style="font-size:12px">${dager} dager</span></div>
-    <div class="notes">${rader.map(r => `<div class="lrow"><div class="lco"><b>${esc(r.k)}</b></div><div class="lt"><div class="row" style="gap:10px;align-items:center;justify-content:space-between"><span class="tnum" style="min-width:70px"><b>${esc(String(r.sist))}${enhet}</b> ${r.d != null && r.d !== 0 ? `<span class="${tone(r.d)}" style="font-size:12px">${dTall(r.d, "", 1)}</span>` : ""}</span><span style="width:110px;flex:none">${miniChart(r.v, {w: 110, h: 24, label: r.k + " over tid"})}</span></div></div></div>`).join("")}</div></div>`;
+    <div class="notes">${rader.map(r => `<div class="lrow"><div class="lco"><b>${esc(r.k)}</b></div><div class="lt"><div class="row" style="gap:10px;align-items:center;justify-content:space-between"><span class="tnum" style="min-width:70px"><b>${typeof r.sist === "number" ? nTall(r.sist, 1) : esc(String(r.sist))}${enhet}</b> ${r.d != null && r.d !== 0 ? `<span class="${tone(r.d)}" style="font-size:12px">${dTall(r.d, "", 1)}</span>` : ""}</span><span style="width:110px;flex:none">${miniChart(r.v, {w: 110, h: 24, label: r.k + " over tid"})}</span></div></div></div>`).join("")}</div></div>`;
 }
 /* Bredde og ledere regnet av de ukentlige aksjedataene (S.aks), uavhengig av ETF-ene over. */
 function aksjeBredde(){
@@ -1697,10 +1714,10 @@ function kilderPanel(){
   const k = f.kilder || [], gammelFil = daysSince(f.dag) > 0;
   const bad = k.filter(x => x.status !== "ok" && x.status !== "ikke_satt_opp"), ok = k.filter(x => x.status === "ok").length;
   const lab = {ok: "ok", gammel: "gammel", mangler: "mangler", ikke_satt_opp: "ikke satt opp"};
-  const rad = x => `<div class="lrow"><div class="lco"><b>${esc(x.navn)}</b><span class="muted">${esc(x.melding || "")}</span></div><div class="lt"><span class="pill ${x.status === "ok" ? "ok" : x.status === "ikke_satt_opp" ? "" : "warn"}">${esc(lab[x.status] || x.status)}</span> <span class="muted tnum">${esc(kortDato(x.sist_dato))}</span></div></div>`;
+  const rad = x => `<div class="lrow"><div class="lco"><b>${esc(x.navn)}</b><span class="muted">${esc(/\bNone\b/.test(x.melding || "") ? (x.status === "ikke_satt_opp" ? "Ikke satt opp" : String(x.melding).replace(/\bNone\b/g, "–")) : (x.melding || ""))}</span></div><div class="lt"><span class="pill ${x.status === "ok" ? "ok" : x.status === "ikke_satt_opp" ? "" : "warn"}">${esc(lab[x.status] || x.status)}</span> <span class="muted tnum">${esc(kortDato(x.sist_dato))}</span></div></div>`;
   const sf = Object.keys((NY.skjemafeil || {}).feil || {}).length;
   const b = NY.backup, ut = window.__mp?.utloep ? window.__mp.utloep() : null, nokkel = ut && ut.les ? ut.les : null;
-  const nokkelTekst = !nokkel ? "Utløpsdato for nøkkelen er ukjent. Legg den inn under Status." : nokkel.dager < 0 ? "Lesenøkkelen er utløpt." : "Lesenøkkelen utløper om " + nokkel.dager + " dager (" + nokkel.dato + ").";
+  const nokkelTekst = !nokkel ? "Utløpsdato for nøkkelen er ukjent. Legg den inn under Data-knappen nederst til høyre." : nokkel.dager < 0 ? "Lesenøkkelen er utløpt." : "Lesenøkkelen utløper om " + nokkel.dager + " dager (" + nokkel.dato + ").";
   return `<details class="panel"><summary style="cursor:pointer"><b>Kilder</b> <span class="${bad.length || gammelFil || sf || (nokkel && nokkel.dager < 14) ? "warn" : "muted"}" style="font-size:13px">${nokkel && nokkel.dager < 14 ? "nøkkelen utløper snart · " : ""}${ok} av ${k.length} ferske${bad.length ? " · " + bad.length + " trenger oppmerksomhet" : ""}${gammelFil ? " · statusfilen er fra " + esc(f.dag) : ""}${sf ? " · " + sf + " fil(er) avvist av skjemakontroll" : ""}</span></summary>
     <div class="notes" style="margin-top:8px">${k.map(rad).join("")}</div>
     <p class="${nokkel && nokkel.dager < 14 ? "warn" : "muted"}" style="font-size:12px;margin:8px 0 0">${esc(nokkelTekst)}</p>
@@ -1753,7 +1770,7 @@ function formNytt(){
   const vo2 = vo ? `<div class="tile static"><span class="big tnum">${nTall(vo.vo2max, 1)}</span><span class="lab">VO2max ${esc(kortDato(vo.dag))}</span></div>` : "";
   const soner = so ? `<div class="panel stack"><div class="spread"><b>Pulssoner</b><span class="muted tnum" style="font-size:12px">makspuls ${nTall(so.maks_puls, 0)} · fra ${esc(kortDato(so.dag))}</span></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">${[1, 2, 3, 4, 5].map(i => `<span class="chip">Sone ${i}: ${nTall(so["sone" + i + "_fra"], 0)}${i < 5 ? "–" + (so["sone" + (i + 1) + "_fra"] - 1) : "+"}</span>`).join("")}</div></div>` : "";
-  const lop = akt.length ? `<div class="panel stack"><h2>Siste aktiviteter</h2><div class="notes">${akt.map(a => `<div class="lrow"><div class="lco"><b>${esc(a.navn || a.sport || "Aktivitet")}</b><span class="muted">${esc(kortDato(a.dag))} · ${esc(a.sport || "")}</span></div><div class="lt tnum">${a.distanse_m ? nTall(a.distanse_m / 1000, 1) + " km · " : ""}${a.varighet_s ? Math.round(a.varighet_s / 60) + " min" : ""}${a.puls_snitt ? " · " + nTall(a.puls_snitt, 0) + " slag" : ""}</div></div>`).join("")}</div></div>` : "";
+  const lop = akt.length ? `<div class="panel stack"><h2>Siste aktiviteter</h2><div class="notes">${akt.map(a => `<div class="lrow"><div class="lco"><b>${esc(a.navn || a.sport || "Aktivitet")}</b><span class="muted">${esc(kortDato(a.dag))} · ${esc(garminNb(a.sport || ""))}</span></div><div class="lt tnum">${a.distanse_m ? nTall(a.distanse_m / 1000, 1) + " km · " : ""}${a.varighet_s ? Math.round(a.varighet_s / 60) + " min" : ""}${a.puls_snitt ? " · " + nTall(a.puls_snitt, 0) + " slag" : ""}</div></div>`).join("")}</div></div>` : "";
   return sigDel + (vo2 ? `<div class="tiles">${vo2}</div>` : "") + skritt + soner + lop;
 }
 
@@ -1885,7 +1902,10 @@ async function lagreBeslutning(){
 
 /* --- Kommandopalett (Ctrl/Cmd + K) --- */
 const PALETT = [
-  ["Idag", () => go("idag")], ["Helse: form", () => { S.hSub = "form"; store.set("mp.hsub", "form"); go("helse"); }], ["Helse: labb", () => { S.hSub = "labb"; store.set("mp.hsub", "labb"); go("helse"); }],
+  ["I dag", () => go("idag")], ["Helse: studier", () => { S.hSub = "studier"; store.set("mp.hsub", "studier"); go("helse"); }],
+  ["Marked: nå", () => { S.mSub = "status"; store.set("mp.msub", "status"); go("marked"); }], ["Marked: aksjer og screener", () => { S.mSub = "screener"; store.set("mp.msub", "screener"); go("marked"); }],
+  ["Short", () => { S.finSub = "short"; store.set("mp.fsub", "short"); go("finans"); }], ["Kokk", () => { S.vkSub = "kokk"; store.set("mp.vksub", "kokk"); go("verktoy"); }],
+  ["Gitar", () => { S.vkSub = "gitar"; store.set("mp.vksub", "gitar"); go("verktoy"); }], ["Notater", () => go("notater")], ["Helse: form", () => { S.hSub = "form"; store.set("mp.hsub", "form"); go("helse"); }], ["Helse: labb", () => { S.hSub = "labb"; store.set("mp.hsub", "labb"); go("helse"); }],
   ["Marked: bredde og soner", () => { S.mSub = "bredde"; S.bSub = "oversikt"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "oversikt"); go("marked"); }],
   ["Marked: indekser, sektorer og intern styrke", () => { S.mSub = "bredde"; S.bSub = "indekser"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "indekser"); go("marked"); }],
   ["Marked: bransjebredde siden 1926", () => { S.mSub = "bredde"; S.bSub = "historikk"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "historikk"); go("marked"); }], ["Marked: makro og kontekst", () => { S.mSub = "makro"; store.set("mp.msub", "makro"); go("marked"); }], ["Marked: roadmaps", () => { S.mSub = "roadmap"; store.set("mp.msub", "roadmap"); go("marked"); }],
@@ -2018,7 +2038,7 @@ function markedsbildeKropp(ma){
   const b = NY.markedsbilde;
   if (!b) return `<p>${esc(ma?.verdikt || "")}</p><p class="muted" style="font-size:12px;margin:0">Det samlede markedsbildet regnes i morgenkjøringen og kommer med neste kjøring.</p>`;
   const k = b.naa?.komponenter || [];
-  const rad = x => `<tr><td>${esc(x.navn)}</td><td class="tnum">${x.verdi != null ? nTall(x.verdi, x.id === "vix_term" || x.id === "kreditt" ? 2 : 0) + (x.enhet === "%" ? " %" : x.enhet === "pp" ? " pp" : "") : esc(x.tekst || "–")}${x.id === "kreditt" && x.persentil_1aar != null ? `<br><span class="muted" style="font-size:11px">persentil ${nTall(x.persentil_1aar, 0)} · 20 d ${dTall(x.endring_20, " pp", 2)}</span>` : ""}</td>
+  const rad = x => `<tr><td>${esc(x.navn)}</td><td class="tnum">${x.verdi != null ? nTall(x.verdi, x.id === "vix_term" || x.id === "kreditt" ? 2 : 0) + (x.enhet === "%" ? " %" : x.enhet === "pp" ? " pp" : "") : esc(x.tekst || "–")}${x.id === "kreditt" && x.persentil_1aar != null ? `<br><span class="muted" style="font-size:11px">persentil ${nTall(x.persentil_1aar, 0)}${x.endring_20 != null ? " · 20 d " + dTall(x.endring_20, " pp", 2) : ""}</span>` : ""}</td>
     <td>${tChip(x.tilstand)}</td><td class="muted" style="font-size:12px">${esc(x.regel || "")}</td></tr>`;
   return `${mbChips(b)}
     ${breddeKort()}
@@ -2587,6 +2607,13 @@ async function retLagreKvartal(){
 }
 
 /* --- Kort på I dag: visjonen, de daglige løftene og det som forfaller --- */
+/* Skrivinger som har ventet over ett døgn vises øverst på I dag, med feilen. Ellers kan de gå tapt i stillhet. */
+function skriveVarsel(){
+  const k = window.__mp?.ko?.(); if (!k || !k.antall || !k.eldste) return "";
+  const timer = (Date.now() - k.eldste) / 36e5; if (timer < 24) return "";
+  return `<div class="notice" role="alert" style="border-color:var(--accent)"><b>${k.antall} ${k.antall === 1 ? "endring er" : "endringer er"} ikke lagret i repoet</b> siden ${esc(new Date(k.eldste).toLocaleDateString("nb-NO"))}.
+    ${k.feil ? `Feil: ${esc(k.feil)}. ` : ""}Åpne Data-knappen nederst til høyre for å se køen og nøklene.</div>`;
+}
 function retningKort(){
   const a = retSisteArk(), idag = osloDate(), fre = retFredag(NY.vedlikehold, NY.vedLogg, idag), f = retArkForfall(a, NY.retGjennomgang, idag);
   const koe = NY.koedag.find(p => p.dag === idag), ukedag = new Date(idag + "T12:00:00Z").getUTCDay();
@@ -3087,7 +3114,7 @@ function vFinNews(){
 function vWorld(){
   const f = feed(), w = f?.world, x = f?.x;
   const xs = x?.items?.length ? `<div class="stack"><div class="spread"><div class="eyebrow">Fra feeden din på X</div><span class="muted" style="font-size:12px">${esc(x.note || "")}</span></div>${x.items.map(n => newsCard({...n, category: n.category || "X", source: n.author ? n.author + (n.handle ? " @" + n.handle : "") : "X"})).join("")}</div>`
-    : `<div class="empty"><b>Fra X:</b> ${esc(x?.note || "Ikke koblet til ennå. Logg inn på X i nettleseren i Claude-appen på PC-en, så tar morgenoppdateringen med det mest relevante fra feeden din.")}</div>`;
+    : x?.status === "av" ? "" : `<div class="empty"><b>Fra X:</b> ${esc(x?.note || "Ikke koblet til ennå. Logg inn på X i nettleseren i Claude-appen på PC-en, så tar morgenoppdateringen med det mest relevante fra feeden din.")}</div>`;
   if (!w?.items?.length) return emptyFeed("nyheter") + xs;
   return `<div class="eyebrow">Utvalgt for deg</div>${w.items.map(newsCard).join("")}${xs}`;
 }
@@ -3139,6 +3166,13 @@ function maDetail(r){
         <p class="muted" style="font-size:13px;margin:2px 0 0">${t.cross ? `Krysset ${t.cross.dir === "opp" ? "opp over" : "ned under"} snittet ${esc(maPeriodLabel(t.cross.date, k))}${t.cross.ago ? ` (${t.cross.ago} ${t.cross.ago === 1 ? one : plural} siden)` : " (nå)"}.` : "Ingen kryss i perioden med snitt."}${t.closed ? ` Forrige ${k === "m" ? "måned" : "kvartal"} (${esc(maPeriodLabel(t.closed.period, k))}) lukket ${t.closed.above ? "over" : "under"} snittet.` : ""}</p>
         ${maSpark(t, lbl)}</div>`; }).join("")}
     <p class="muted" style="font-size:12px;margin:0">${esc(r.ticker || "")}${r.currency ? " · " + esc(r.currency) : ""}${r.first ? " · kurser fra " + esc(r.first.slice(0, 4)) : ""}${r.last_date ? " · siste kurs " + esc(r.last_date.split("-").reverse().join(".")) : ""}</p></div>`;
+}
+function shortRad(d){
+  // Null i registeret betyr under terskelen på 0,5 prosent, ikke ingen short. Fritatte utstedere må ikke se ut som null.
+  const niva = d.fritatt ? "fritatt" : d.under_terskel ? "under 0,5 %" : nTall(d.pct, 2) + " %";
+  const e = d.endring === null || d.endring === undefined ? "" : dTall(d.endring, " pp", 2);
+  return `<div class="lrow"><div class="lco"><b>${esc(d.utsteder || d.isin)}</b><span class="muted">${esc(d.isin)}${d.holdere ? " · " + d.holdere + (d.holdere === 1 ? " holder" : " holdere") : ""}</span></div>
+    <div class="lt"><span class="tnum">${esc(niva)}</span>${e ? `<div class="muted tnum ${d.endring > 0 ? "neg" : "pos"}" style="font-size:13px">${esc(e)}</div>` : ""}</div></div>`;
 }
 function vShort(){
   const d = (S.short || [])[0];
@@ -3650,6 +3684,9 @@ function learnTp(){
 
 
 /* ---------- trading ---------- */
+/* Porteføljen uttrykkes i prosent av egenkapitalen, aldri i beløp (prosjektregel). */
+const andelEK = v => { const ek = S.trading?.equity; return v === null || v === undefined || isNaN(v) || !ek ? "–" : sgn(Math.round(10000 * v / ek) / 100, " % av EK"); };
+const kurs = (v, d = 2) => v === null || v === undefined || isNaN(v) ? "–" : Number(v).toLocaleString("nb-NO", {minimumFractionDigits: d, maximumFractionDigits: d});
 const usd = (v, d = 2) => v === null || v === undefined || isNaN(v) ? "–" : (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("nb-NO", {minimumFractionDigits: d, maximumFractionDigits: d});
 const sgn = (v, suf = "") => v === null || v === undefined || isNaN(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("nb-NO", {maximumFractionDigits: 2}) + suf;
 const tone = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
@@ -3667,7 +3704,7 @@ function sparkline(points, w = 520, h = 150){
     <circle cx="${X(points.length - 1).toFixed(1)}" cy="${Y(last.eq).toFixed(1)}" r="4" fill="var(--accent)"/>
     <text x="8" y="${h - 3}" font-size="11" fill="var(--muted)" font-family="IBM Plex Mono, monospace">${esc(first.d)}</text>
     <text x="${w - 8}" y="${h - 3}" font-size="11" fill="var(--muted)" text-anchor="end" font-family="IBM Plex Mono, monospace">${esc(last.d)}</text>
-    <text x="${w - 8}" y="${(Y(10000) - 4).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="IBM Plex Mono, monospace">start $10 000</text></svg>`;
+    <text x="${w - 8}" y="${(Y(10000) - 4).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="IBM Plex Mono, monospace">start</text></svg>`;
 }
 /* ---------- Risikobildet og stoerrelsesberegning ----------
    Tallene kommer ferdig regnet fra tools/risiko.py. Her regnes bare kandidaten,
@@ -3696,9 +3733,9 @@ function maaler(navn, verdi, tak, enhet){
   if (verdi === null || verdi === undefined) return `<div class="lrow"><div class="lco"><b>${esc(navn)}</b><span class="muted">ukjent</span></div><div class="lt">–</div></div>`;
   const andel = Math.max(0, Math.min(100, 100 * verdi / tak));
   const over = verdi > tak;
-  return `<div class="lrow"><div class="lco"><b>${esc(navn)}</b><span class="muted">tak ${tak}${esc(enhet || " %")}</span>
+  return `<div class="lrow"><div class="lco"><b>${esc(navn)}</b><span class="muted">tak ${nTall(tak, 1)}${esc(enhet || " %")}</span>
       <div class="progress" style="margin-top:6px"><i style="width:${andel.toFixed(0)}%${over ? ";background:var(--neg,#c0392b)" : ""}"></i></div></div>
-    <div class="lt"><span class="tnum ${over ? "neg" : ""}">${verdi.toFixed(2)}${esc(enhet || " %")}</span></div></div>`;
+    <div class="lt"><span class="tnum ${over ? "neg" : ""}">${nTall(verdi, 2)}${esc(enhet || " %")}</span></div></div>`;
 }
 /* Én linje med det som betyr noe før resten av siden: posisjoner, risiko mot grensene, stopp og neste resultat. */
 function posStatus(T, pos){
@@ -3726,9 +3763,9 @@ function vRisiko(){
       ${maaler("Brutto eksponering", r.eksponering_pct, 100)}
       ${maaler("Samlet åpen risiko", r.aapen_risiko_pct, 7.5)}
       ${maaler("Risiko ved inngang", r.risiko_ved_inngang_pct, 7.5)}
-      <div class="lrow"><div class="lco"><b>Margin til dagsstopp</b><span class="muted">stopper på -5 %</span></div><div class="lt"><span class="tnum">${r.margin_til_dagsstopp ?? "–"} pp</span></div></div>
-      <div class="lrow"><div class="lco"><b>Margin til månedsstopp</b><span class="muted">stopper på -12 %</span></div><div class="lt"><span class="tnum">${r.margin_til_maanedsstopp ?? "–"} pp</span></div></div>
-      <div class="lrow"><div class="lco"><b>Konsentrasjon</b><span class="muted">største post og topp tre</span></div><div class="lt"><span class="tnum">${r.storste_vekt_pct ?? 0} % / ${r.topp3_vekt_pct ?? 0} %</span></div></div>
+      <div class="lrow"><div class="lco"><b>Margin til dagsstopp</b><span class="muted">stopper på −5 %</span></div><div class="lt"><span class="tnum">${r.margin_til_dagsstopp != null ? nTall(r.margin_til_dagsstopp, 2) + " pp" : "–"}</span></div></div>
+      <div class="lrow"><div class="lco"><b>Margin til månedsstopp</b><span class="muted">stopper på −12 %</span></div><div class="lt"><span class="tnum">${r.margin_til_maanedsstopp != null ? nTall(r.margin_til_maanedsstopp, 2) + " pp" : "–"}</span></div></div>
+      <div class="lrow"><div class="lco"><b>Konsentrasjon</b><span class="muted">største post og topp tre</span></div><div class="lt"><span class="tnum">${nTall(r.storste_vekt_pct ?? 0, 1)} % / ${nTall(r.topp3_vekt_pct ?? 0, 1)} %</span></div></div>
     </div>
     ${r.brudd?.length ? `<div class="notice">${r.brudd.map(esc).join("<br>")}</div>` : ""}
     <details${(p.inngang > 0 || p.stop > 0) ? " open" : ""}><summary class="muted" style="cursor:pointer;font-size:14px">Hvor stor kan neste posisjon være</summary>
@@ -3748,7 +3785,7 @@ function preUt(r, p){
   return `<div class="stack" style="gap:6px;margin-top:8px">
         <div class="tiles"><div class="tile static"><span class="big tnum">${s.antall}</span><span class="lab">aksjer</span></div>
           <div class="tile static"><span class="big tnum">${s.risiko_pct ?? "–"}<small> %</small></span><span class="lab">risiko av egenkapital</span></div>
-          <div class="tile static"><span class="big tnum">${usd(s.verdi)}</span><span class="lab">posisjonsverdi</span></div></div>
+          <div class="tile static"><span class="big tnum">${S.trading?.equity ? nTall(100 * s.verdi / S.trading.equity, 1) + " %" : "–"}</span><span class="lab">vekt i porteføljen</span></div></div>
         <p class="muted" style="font-size:13px">Grensen som binder først er ${esc(navn[s.binder] || s.binder)}.${s.antall ? " Per grense: " + Object.keys(s.per_grense).map(k => esc(navn[k] || k) + " " + (isFinite(s.per_grense[k]) ? Math.floor(s.per_grense[k]) : "ukjent")).join(", ") + "." : ""}${s.ukjent_risiko ? " Åpen risiko er ukjent i denne kilden, så grensen på 7,5 prosent kan ikke sjekkes nå." : ""}</p>
       </div>`;
 }
@@ -3762,7 +3799,7 @@ function vTrading(){
   const status = posStatus(T, pos);
   const models = Object.entries(st.by_model || {}), months = Object.entries(st.by_month || {}).sort((a,b) => b[0].localeCompare(a[0]));
   return `${status}
-  <div class="spread"><div class="stack" style="gap:4px"><div class="eyebrow">Breakout-motoren · ${T.account_type === "papir" ? "papirkonto" : "live"} · ${esc(T.currency || "USD")}</div><h1>${usd(T.equity)}</h1></div>
+  <div class="spread"><div class="stack" style="gap:4px"><div class="eyebrow">Breakout-motoren · ${T.account_type === "papir" ? "papirkonto" : "live"}</div><h1 class="${tone(T.return_pct)}">${sgn(T.return_pct, " %")} <small class="muted" style="font-size:15px;font-weight:400">siden start</small></h1></div>
     <div class="row"><span class="pill ${age !== null && age < 30 ? "ok" : "warn"}">${T.generated_at ? "Kjøring " + esc(fmtTime(T.generated_at)) + " " + esc(String(T.generated_at).slice(0,10)) : "Ukjent tid"}</span>${T.lossstop_triggered ? `<span class="pill warn">Tapsstopp aktiv</span>` : ""}</div></div>
   <div class="tiles">
     <div class="tile static"><span class="big tnum ${tone(T.return_pct)}">${sgn(T.return_pct, " %")}</span><span class="lab">siden start</span></div>
@@ -3773,26 +3810,26 @@ function vTrading(){
   ${st.n !== undefined && !st.conclusive ? `<div class="notice">${esc(st.note || "")}</div>` : ""}
   ${vRisiko()}
   ${planPanel()}
-  <div class="panel stack"><div class="spread"><h2>Åpne posisjoner</h2><span class="muted tnum" style="font-size:13px">${pos.length} åpne · urealisert ${usd(openPnl)} · risiko til stopp ${usd(openRisk)}</span></div>
+  <div class="panel stack"><div class="spread"><h2>Åpne posisjoner</h2><span class="muted tnum" style="font-size:13px">${pos.length} åpne · urealisert ${andelEK(openPnl)} · risiko til stopp ${andelEK(openRisk)}</span></div>
     ${pos.length ? pos.map(p => `<div class="posrow">
-      <div class="pos-h"><b class="sym">${esc(p.symbol)}</b><span class="muted tnum">${esc(p.qty)} aksjer · inn ${usd(p.avg)}${p.opened ? " · " + esc(p.opened) : ""}</span><span class="tnum ${tone(p.pnl)}" style="margin-left:auto;font-weight:700">${usd(p.pnl)} <small>(${sgn(p.pct, " %")})</small></span></div>
+      <div class="pos-h"><b class="sym">${esc(p.symbol)}</b><span class="muted tnum">${esc(p.qty)} aksjer · inn ${kurs(p.avg)}${p.opened ? " · " + esc(p.opened) : ""}</span><span class="tnum ${tone(p.pnl)}" style="margin-left:auto;font-weight:700">${andelEK(p.pnl)} <small>(${sgn(p.pct, " %")})</small></span></div>
       <div class="pos-bar">${posBar(p)}</div>
       ${soneLinje(p.symbol)}
-      ${p.partial ? `<div class="muted" style="font-size:13px">Delgevinst tatt: ${esc(p.partial.solgt)} solgt til ${usd(p.partial.pris)} ${esc(p.partial.dato || "")}. Stopp flyttet til ${usd(p.stop)}.</div>` : ""}
+      ${p.partial ? `<div class="muted" style="font-size:13px">Delgevinst tatt: ${esc(p.partial.solgt)} solgt til ${kurs(p.partial.pris)} ${esc(p.partial.dato || "")}. Stopp flyttet til ${kurs(p.stop)}.</div>` : ""}
     </div>`).join("") : `<p class="muted">Ingen åpne posisjoner.</p>`}
-    ${orders.length ? `<div class="eyebrow" style="margin-top:6px">Liggende ordre</div><div class="quiet">${orders.map(o => `<span>${esc(o.symbol)} · ${esc(o.type === "STP" ? "Stopp" : o.type)} ${usd(o.price)}${o.qty ? " × " + esc(o.qty) : ""}</span>`).join("")}</div>` : ""}
+    ${orders.length ? `<div class="eyebrow" style="margin-top:6px">Liggende ordre</div><div class="quiet">${orders.map(o => `<span>${esc(o.symbol)} · ${esc(o.type === "STP" ? "Stopp" : o.type)} ${kurs(o.price)}${o.qty ? " × " + esc(o.qty) : ""}</span>`).join("")}</div>` : ""}
   </div>
-  <div class="panel stack"><div class="spread"><h2>Egenkapital</h2><span class="muted tnum" style="font-size:13px">I dag ${sgn(T.day_pct, " %")} · maks nedtrekk realisert ${usd(st.max_drawdown)}</span></div>
+  <div class="panel stack"><div class="spread"><h2>Egenkapital</h2><span class="muted tnum" style="font-size:13px">I dag ${sgn(T.day_pct, " %")} · maks nedtrekk realisert ${andelEK(st.max_drawdown)}</span></div>
     <div class="sparkwrap">${sparkline(T.equity_curve)}</div></div>
   <div class="panel stack"><h2>Historikk</h2>
-    <div class="kv">${[["Fullførte handler", st.n], ["Vinnere / tapere", `${st.wins ?? 0} / ${st.losses ?? 0}${st.flat ? ` (+${st.flat} flat)` : ""}`], ["Netto realisert", usd(st.net)], ["Profittfaktor", st.profit_factor ?? "–"],
-      ["Snitt gevinst / tap", `${usd(st.avg_win)} / ${usd(st.avg_loss)}`], ["Beste / verste", `${usd(st.best)} / ${usd(st.worst)}`], ["Snitt holdetid", st.avg_days !== undefined ? st.avg_days + " d" : "–"], ["Lengste rekke opp / ned", `${st.streak_wins ?? 0} / ${st.streak_losses ?? 0}`], ["Kurtasje", usd(st.commission)]]
+    <div class="kv">${[["Fullførte handler", st.n], ["Vinnere / tapere", `${st.wins ?? 0} / ${st.losses ?? 0}${st.flat ? ` (+${st.flat} flat)` : ""}`], ["Netto realisert", andelEK(st.net)], ["Profittfaktor", st.profit_factor ?? "–"],
+      ["Snitt gevinst / tap", `${andelEK(st.avg_win)} / ${andelEK(st.avg_loss)}`], ["Beste / verste", `${andelEK(st.best)} / ${andelEK(st.worst)}`], ["Snitt holdetid", st.avg_days !== undefined ? st.avg_days + " d" : "–"], ["Lengste rekke opp / ned", `${st.streak_wins ?? 0} / ${st.streak_losses ?? 0}`], ["Kurtasje", andelEK(st.commission)]]
       .map(([k,v]) => `<div><span>${k}</span><b class="tnum">${v ?? "–"}</b></div>`).join("")}</div>
-    ${models.length ? `<div class="eyebrow">Per modell</div><div class="tblwrap"><table class="tbl"><thead><tr><th>Modell</th><th>Handler</th><th>Treff</th><th>Forv. R</th><th>Netto</th><th>Snitt dager</th></tr></thead><tbody>${models.map(([m,b]) => `<tr><td>${esc(MODELNAME[m] || m)}</td><td class="tnum">${b.n}</td><td class="tnum">${b.win_rate} %</td><td class="tnum ${tone(b.expectancy_r)}">${b.expectancy_r ?? "–"}</td><td class="tnum ${tone(b.net)}">${usd(b.net)}</td><td class="tnum">${b.avg_days}</td></tr>`).join("")}</tbody></table></div>` : ""}
-    ${months.length ? `<div class="eyebrow">Per måned</div><div class="tblwrap"><table class="tbl"><thead><tr><th>Måned</th><th>Handler</th><th>Treff</th><th>Netto</th></tr></thead><tbody>${months.map(([m,b]) => `<tr><td class="tnum">${esc(m)}</td><td class="tnum">${b.n}</td><td class="tnum">${b.win_rate} %</td><td class="tnum ${tone(b.net)}">${usd(b.net)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${models.length ? `<div class="eyebrow">Per modell</div><div class="tblwrap"><table class="tbl"><thead><tr><th>Modell</th><th>Handler</th><th>Treff</th><th>Forv. R</th><th>Netto</th><th>Snitt dager</th></tr></thead><tbody>${models.map(([m,b]) => `<tr><td>${esc(MODELNAME[m] || m)}</td><td class="tnum">${b.n}</td><td class="tnum">${b.win_rate} %</td><td class="tnum ${tone(b.expectancy_r)}">${b.expectancy_r ?? "–"}</td><td class="tnum ${tone(b.net)}">${andelEK(b.net)}</td><td class="tnum">${b.avg_days}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${months.length ? `<div class="eyebrow">Per måned</div><div class="tblwrap"><table class="tbl"><thead><tr><th>Måned</th><th>Handler</th><th>Treff</th><th>Netto</th></tr></thead><tbody>${months.map(([m,b]) => `<tr><td class="tnum">${esc(m)}</td><td class="tnum">${b.n}</td><td class="tnum">${b.win_rate} %</td><td class="tnum ${tone(b.net)}">${andelEK(b.net)}</td></tr>`).join("")}</tbody></table></div>` : ""}
   </div>
   <div class="panel stack"><h2>Fullførte handler</h2>
-    <div class="trades">${trades.map(t => `<div class="trow2"><div class="tleft"><b>${esc(t.symbol)}</b> <span class="muted">${esc(MODELNAME[t.model] || t.model)}</span><br><span class="muted tnum">${esc(t.opened.slice(5).replace("-", "."))} → ${esc(t.closed.slice(5).replace("-", "."))} · ${t.days} d · ${t.qty} stk · ${t.entry} → ${t.exit}</span></div><div class="tright tnum"><b class="${tone(t.net)}">${usd(t.net)}</b><br><span class="${tone(t.pct)}">${sgn(t.pct, " %")}</span>${t.r !== null && t.r !== undefined ? ` · <span class="${tone(t.r)}">${sgn(t.r, " R")}</span>` : ""}</div></div>`).join("")}</div>
+    <div class="trades">${trades.map(t => `<div class="trow2"><div class="tleft"><b>${esc(t.symbol)}</b> <span class="muted">${esc(MODELNAME[t.model] || t.model)}</span><br><span class="muted tnum">${esc(t.opened.slice(5).replace("-", "."))} → ${esc(t.closed.slice(5).replace("-", "."))} · ${t.days} d · ${t.qty} stk · ${t.entry} → ${t.exit}</span></div><div class="tright tnum"><b class="${tone(t.net)}">${andelEK(t.net)}</b><br><span class="${tone(t.pct)}">${sgn(t.pct, " %")}</span>${t.r !== null && t.r !== undefined ? ` · <span class="${tone(t.r)}">${sgn(t.r, " R")}</span>` : ""}</div></div>`).join("")}</div>
     <p class="muted" style="font-size:13px">Regnet fra meglerens fyll med FIFO, samme kode som systemets egen oversikt. Delsalg blir egne rader. ${T.excluded?.length ? "Utelatt etter ditt valg: " + esc(T.excluded.join(", ")) + "." : ""}${T.log_warning ? " " + esc(T.log_warning) : ""}</p>
   </div>`;
 }
@@ -3802,7 +3839,7 @@ function posBar(p){
   const X = v => ((v - lo + pad) / (span + 2 * pad) * 100).toFixed(1);
   return `<div class="pbar"><i class="pfill ${p.price >= p.avg ? "pos" : "neg"}" style="left:${Math.min(X(p.avg), X(p.price))}%;width:${Math.abs(X(p.price) - X(p.avg))}%"></i>
     <span class="pmark stop" style="left:${X(p.stop)}%" title="Stopp"></span><span class="pmark entry" style="left:${X(p.avg)}%" title="Inngang"></span><span class="pmark now" style="left:${X(p.price)}%" title="Kurs"></span></div>
-    <div class="plab tnum"><span>Stopp ${usd(p.stop)}</span><span>Kurs ${usd(p.price)}</span></div>`;
+    <div class="plab tnum"><span>Stopp ${kurs(p.stop)}</span><span>Kurs ${kurs(p.price)}</span></div>`;
 }
 
 /* ---------- egne kort ---------- */
@@ -5010,7 +5047,11 @@ async function boot(){
   db.collection("debrief").orderBy("uke", "desc").limit(26).onSnapshot(snap => { S.debriefer = snap.docs.map(d => thaw(d)); const n = $("#n-rapport"); const venter = S.debriefer.filter(x => x.status !== "ferdig" && (x.hendelser || []).length >= (x.krav_hendelser || 3)).length; if (n) n.textContent = venter || ""; if (inV("uke")) render(); }, () => {});
   db.collection("helse").orderBy("dag", "desc").limit(500).onSnapshot(snap => {
     const alle = snap.docs.map(d => thaw(d));
-    S.sovn = alle.filter(d => d.vinduer); S.form = alle.filter(d => d.hrv || d.body_battery);
+    S.sovn = alle.filter(d => d.vinduer);
+    // HRV som kom etter at form-filen var skrevet, ligger i egen fil (type hrv). Slås sammen per dag.
+    const formPer = {}; alle.filter(d => (d.hrv || d.body_battery) && d.type !== "hrv").forEach(d => { formPer[d.dag] = {...d}; });
+    alle.filter(d => d.type === "hrv" && d.hrv).forEach(d => { const f = formPer[d.dag]; if (!f) formPer[d.dag] = {...d}; else if (!f.hrv) f.hrv = d.hrv; });
+    S.form = Object.values(formPer);
     S.gdag = alle.filter(d => d.type === "dag"); S.gsm = alle.filter(d => d.type === "sovnmaal");
     const nyest = a => a.sort((x, y) => String(y.dag).localeCompare(String(x.dag)));
     NY.vo2 = nyest(alle.filter(d => d.type === "vo2")); NY.soner = nyest(alle.filter(d => d.type === "pulssoner")); NY.akt = nyest(alle.filter(d => d.type === "aktivitet")); NY.sig = nyest(alle.filter(d => d.type === "signal"))[0] || null;
