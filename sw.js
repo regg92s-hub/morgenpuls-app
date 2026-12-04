@@ -1,5 +1,5 @@
 /* Service worker: bufrer selve appen for bruk uten nett, og henter bilder fra det private repoet med nøkkelen. */
-const SHELL = "mp-shell-v1", ASSETS = "mp-assets";
+const SHELL = "mp-shell-v2", ASSETS = "mp-assets";
 const CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 let CFG = null;
 self.addEventListener("install", e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
@@ -43,22 +43,24 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
-  const tittel = d.title || "Morgenpuls";
+  // Declarative-formatet (web_push 8030) har teksten i d.notification. Begge formater støttes.
+  const n = d.notification || {};
+  const tittel = d.title || n.title || "Morgenpuls";
   e.waitUntil(self.registration.showNotification(tittel, {
-    body: d.body || "",
+    body: d.body || n.body || "",
     tag: d.tag || "morgenpuls",
     icon: "icon-192.png",
     badge: "icon-192.png",
-    data: { url: d.url || "/" },
+    data: { url: d.url || "./" },
     renotify: true,
   }));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const maal = (e.notification.data && e.notification.data.url) || "/";
+  const maal = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
   e.waitUntil((async () => {
     const liste = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of liste) { if ("focus" in c) { c.navigate && maal !== "/" ? c.navigate(maal) : null; return c.focus(); } }
+    for (const c of liste) { if ("focus" in c) { c.navigate && maal !== self.registration.scope ? c.navigate(maal) : null; return c.focus(); } }
     if (self.clients.openWindow) return self.clients.openWindow(maal);
   })());
 });
