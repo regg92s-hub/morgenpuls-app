@@ -1204,6 +1204,7 @@ function vToday(){
   ${fi?.items?.length && !pausert("selskaper") ? `<div class="stack"><div class="spread"><div class="eyebrow">Fra selskapene dine</div><button class="btn small ghost" data-go="finans">Alle</button></div>${fi.items.slice(0,3).map(newsCard).join("")}</div>` : ""}
   ${tpN && !pausert("huskestue") ? `<div class="panel tp"><div>${wedges()}</div><div class="stack" style="flex:1;min-width:180px"><h3>Dagens huskestue</h3><p class="muted">${tpDone}/${tpN} besvart</p><div><button class="btn primary small" data-go="laering" data-sub="tp">${tpDone >= tpN ? "Se svarene" : "Spill"}</button></div></div></div>` : ""}
   ${gjenoppdagKort()}
+  ${ukesbrevKort()}
   ${statusOmraade()}
   ${!f ? emptyFeed("oppdateringer") : ""}`;
 }
@@ -1216,12 +1217,13 @@ function folgMerke(s){
   return traff.length ? `<span class="chip on" style="font-size:11px">Følger: ${esc(traff.slice(0,2).join(", "))}</span>` : "";
 }
 function studyCard(s){
+  s = aiLag(s);
   const url = safeUrl(s.url || (s.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(s.pmid)}/` : ""));
   const pn = participants(s), meta = [["Deltakere", s.n], ["Varighet", s.duration], ["Tidsskrift", s.journal]].filter(x => x[1]);
   return `<article class="study">
     <div class="spread"><span class="row" style="gap:6px"><span class="badge ${s.type==="RCT"?"rct":""}">${esc(s.type || "Studie")}</span>${pn >= 300 ? `<span class="badge big">300+</span>` : ""}${folgMerke(s)}</span><span class="muted" style="font-size:13px">${esc(s.theme || "")}</span></div>
     <div class="en">${esc(s.title)}</div>
-    ${s.summary ? `<div class="sum"><span class="eyebrow">Sammendrag</span><p>${esc(s.summary)}</p></div>` : ""}
+    ${s.summary ? `<div class="sum"><span class="eyebrow">${s.sprak === "en" ? "Konklusjon fra abstractet, engelsk" : "Sammendrag"}</span><p${s.sprak === "en" ? ' lang="en"' : ""}>${esc(s.summary)}</p></div>` : ""}
     ${meta.length ? `<div class="meta">${meta.map(([k,v]) => `<div>${k}<b>${esc(v)}</b></div>`).join("")}</div>` : ""}
     <div class="spread">${url ? `<a class="link" href="${esc(url)}" target="_blank" rel="noopener">Les studien på PubMed</a>` : "<span></span>"}<span class="row" style="gap:6px"><button class="savebtn" data-s2c="${esc(String(s.pmid || s.url || s.title))}" title="Lag 2 til 3 repetisjonskort av hovedfunnet">Lag kort</button>${saveBtn("study", String(s.pmid || s.url || s.title))}</span></div>
   </article>`;
@@ -1740,6 +1742,11 @@ function nyAbonner(db){
   db.doc("system/skjemafeil").onSnapshot(s => { NY.skjemafeil = s.exists ? thaw(s) : null; }, () => {});
   on("brief", a => { NY.brief = senest(a)[0] || null; }, () => S.view === "idag");
   on("cot", a => { NY.cot = senest(a)[0] || null; }, () => S.view === "marked" && S.mSub === "mer");
+  on("ta", a => { NY.ta = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "ta");
+  on("ta-serie", a => { NY.taSerie = a[0] || null; }, () => S.view === "finans" && S.finSub === "ta" && !!S.taAapen);
+  on("ai-uke", a => { const k = {}; a.slice().sort((x, y) => String(x.uke || x.id).localeCompare(String(y.uke || y.id))).forEach(d => {
+      Object.entries(d.studier || {}).forEach(([p, o]) => { k["p:" + p] = o; }); Object.entries(d.lenker || {}).forEach(([u, o]) => { k["u:" + u] = o; }); });
+    NY.aiKart = k; NY.aiUke = senest(a.map(x => ({...x, date: x.uke || x.id})))[0] || null; }, () => ["idag", "helse", "finans", "nyheter"].includes(S.view));
   on("norsk", a => { NY.norsk = senest(a)[0] || null; }, () => S.view === "marked" && (S.mSub === "mer" || S.mSub === "makro"));
   on("strom", a => { NY.strom = senest(a, 2); }, () => S.view === "marked" && S.mSub === "mer");
   on("hendelser", a => { NY.hendelser = senest(a.filter(x => (x.hendelser || []).length || !(x.feil || []).length))[0] || null; }, () => (S.view === "marked" && S.mSub === "makro") || (S.view === "finans" && S.finSub === "pos") || S.view === "idag");
@@ -1979,7 +1986,7 @@ const PALETT = [
   ["Marked: bredde og soner", () => { S.mSub = "bredde"; S.bSub = "oversikt"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "oversikt"); go("marked"); }],
   ["Marked: indekser, sektorer og intern styrke", () => { S.mSub = "bredde"; S.bSub = "indekser"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "indekser"); go("marked"); }],
   ["Marked: bransjebredde siden 1926", () => { S.mSub = "bredde"; S.bSub = "historikk"; store.set("mp.msub", "bredde"); store.set("mp.bsub", "historikk"); go("marked"); }], ["Marked: makro og kontekst", () => { S.mSub = "makro"; store.set("mp.msub", "makro"); go("marked"); }], ["Marked: roadmaps", () => { S.mSub = "roadmap"; store.set("mp.msub", "roadmap"); go("marked"); }],
-  ["Posisjoner og handelsplan", () => go("trading")], ["Beslutningslogg", () => { S.vkSub = "beslutning"; store.set("mp.vksub", "beslutning"); go("verktoy"); }],
+  ["Breakout-trading og handelsplan", () => go("trading")], ["TA-posisjoner", () => { S.finSub = "ta"; store.set("mp.fsub", "ta"); go("finans"); }], ["Beslutningslogg", () => { S.vkSub = "beslutning"; store.set("mp.vksub", "beslutning"); go("verktoy"); }],
   ...[["ark", "Arket"], ["vedlikehold", "Vedlikehold og fredagsblokk"], ["koe", "Koe-dagen"], ["premortem", "Pre-mortem"], ["kvartal", "Kvartalsgjennomgang"]].map(([k, l]) => ["Retning: " + l.toLowerCase(), () => { S.retSub = k; store.set("mp.retsub", k); S.vkSub = "retning"; store.set("mp.vksub", "retning"); go("verktoy"); }]),
   ["Hurtigfangst (ny innboks-oppføring)", () => { go("notater"); N.open = null; N.importing = false; N.capturing = true; render(); }],
   ["Spør dataene dine", () => { go("idag"); setTimeout(() => $("#sporin")?.focus(), 80); }], ["Rapport", () => go("rapport")], ["Læring", () => go("laering")], ["Nyheter", () => go("nyheter")], ["Mine posisjoner", () => go("finans")], ["Søk", () => go("sok")]];
@@ -3143,6 +3150,89 @@ function debriefForslag(id, d){
   const tekst = deler.slice(0, 3).join(". ").slice(0, 400);
   return `<button type="button" class="btn small ghost" data-fyll="uq-${esc(id)}" data-tekst="${esc(tekst)}" style="align-self:flex-start">Sett inn fra loggen (${deler.length})</button>`;
 }
+
+/* ---------- TA-posisjoner (Northstar & Badcharts, regnet i tools/ta.py) ---------- */
+const TA_TF = [["dag", "Dag"], ["uke", "Uke"], ["maaned", "Måned"]];
+const TNS_TXT = {long: "long", short: "short", ute: "ute"};
+const taChip = (l, s) => `<span class="pill ${s === "long" ? "ok" : s === "short" ? "warn" : ""}" title="TNS på ${esc(l)}">${esc(l.charAt(0).toUpperCase() + l.slice(1))} ${esc(TNS_TXT[s] || "–")}</span>`;
+function taGraf(s, tf){
+  if (!s || !s.c || s.c.length < 10) return `<p class="muted">For lite data til graf.</p>`;
+  const n = s.c.length, m = (s.skyA || []).length, W = 640, H1 = 200, H2 = 56, H3 = 44, gap = 10, H = H1 + H2 + H3 + 2 * gap + 18, L = 44, Rm = 8, w = W - L - Rm;
+  const tall = [...s.c, ...(s.s12 || []), ...(s.s36 || []), ...(s.skyA || []), ...(s.skyB || [])].filter(v => typeof v === "number" && v > 0);
+  let lo = Math.min(...tall), hi = Math.max(...tall); const logg = hi / lo > 3;
+  const f = v => logg ? Math.log(v) : v; const flo = f(lo), fhi = f(hi), pad = (fhi - flo) * .05 || 1;
+  const x = i => L + w * i / (m - 1 || 1), y = v => 4 + (H1 - 8) * (1 - (f(v) - flo + pad) / (fhi - flo + 2 * pad));
+  const linje = (arr, farge, b = 1.4, dash = "") => { let d = "", ny = true; arr.forEach((v, i) => { if (typeof v !== "number" || v <= 0) { ny = true; return; } d += (ny ? "M" : "L") + x(i).toFixed(1) + "," + y(v).toFixed(1); ny = false; }); return d ? `<path d="${d}" fill="none" stroke="${farge}" stroke-width="${b}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>` : ""; };
+  // skyen tegnes som bånd mellom span A og span B, grønn når A er over B
+  let sky = "";
+  for (let i = 1; i < m; i++) { const a0 = s.skyA[i - 1], b0 = s.skyB[i - 1], a1 = s.skyA[i], b1 = s.skyB[i]; if ([a0, b0, a1, b1].some(v => typeof v !== "number" || v <= 0)) continue;
+    sky += `<polygon points="${x(i - 1).toFixed(1)},${y(a0).toFixed(1)} ${x(i).toFixed(1)},${y(a1).toFixed(1)} ${x(i).toFixed(1)},${y(b1).toFixed(1)} ${x(i - 1).toFixed(1)},${y(b0).toFixed(1)}" fill="${a1 >= b1 ? "var(--ok)" : "var(--accent)"}" opacity=".13"/>`; }
+  const sig = (s.sig || []).map(([i, t]) => { const v = s.c[i]; if (typeof v !== "number") return ""; const up = t === "GC", yy = y(v) + (up ? 16 : -16);
+    return `<g><path d="M${x(i).toFixed(1)},${(y(v) + (up ? 6 : -6)).toFixed(1)} l-4,${up ? 7 : -7} h8 z" fill="${up ? "var(--ok)" : "var(--accent)"}"/><text x="${x(i).toFixed(1)}" y="${yy.toFixed(1)}" text-anchor="middle" font-size="9" fill="${up ? "var(--ok-ink)" : "var(--accent-ink)"}">${t}</text></g>`; }).join("");
+  const ticks = [lo, Math.sqrt(lo * hi), hi].map(v => `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--muted)">${esc(nTall(v, v < 10 ? 2 : v < 100 ? 1 : 0))}</text>`).join("");
+  // avstand til SMA 36 og Indexed MACD
+  const y2o = H1 + gap, dv = (s.dist || []).filter(v => typeof v === "number"), dmax = Math.max(5, ...dv.map(Math.abs));
+  const y2 = v => y2o + H2 / 2 - (H2 / 2 - 3) * v / dmax;
+  let dist = `<line x1="${L}" x2="${W - Rm}" y1="${y2(0)}" y2="${y2(0)}" stroke="var(--line)"/>`;
+  (s.dist || []).forEach((v, i) => { if (typeof v !== "number") return; dist += `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${y2(0).toFixed(1)}" y2="${y2(v).toFixed(1)}" stroke="${v >= 0 ? "var(--ok)" : "var(--accent)"}" stroke-width="${Math.max(1, w / m * .7).toFixed(1)}" opacity=".7"/>`; });
+  const y3o = y2o + H2 + gap, y3 = v => y3o + H3 - 2 - (H3 - 4) * v / 100;
+  let macd = `<line x1="${L}" x2="${W - Rm}" y1="${y3(50)}" y2="${y3(50)}" stroke="var(--line)" stroke-dasharray="3 3"/>`, d3 = "", ny = true;
+  (s.macd || []).forEach((v, i) => { if (typeof v !== "number") { ny = true; return; } d3 += (ny ? "M" : "L") + x(i).toFixed(1) + "," + y3(v).toFixed(1); ny = false; });
+  macd += d3 ? `<path d="${d3}" fill="none" stroke="var(--fg)" stroke-width="1.2"/>` : "";
+  const dato = i => esc(kortDato(s.t[i]) + (tf === "dag" ? "" : "." + String(s.t[i]).slice(2, 4)));
+  const xl = [0, Math.floor((n - 1) / 2), n - 1].map(i => `<text x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}" font-size="10" fill="var(--muted)">${dato(i)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Kursgraf med SMA 12, SMA 36, Ichimoku-sky, avstand til SMA 36 og Indexed MACD" style="width:100%;height:auto;display:block">
+    ${sky}${linje(s.c, "var(--fg)", 1.5)}${linje(s.s12, "#2f6fdb", 1.2)}${linje(s.s36, "var(--accent)", 1.6)}${sig}${ticks}
+    <text x="${L}" y="${y2o - 1}" font-size="10" fill="var(--muted)">Avstand til SMA 36: ${esc(sgn(s.dist?.[n - 1], " %"))}</text>${dist}
+    <text x="${L}" y="${y3o - 1}" font-size="10" fill="var(--muted)">Indexed MACD: ${esc(nTall(s.macd?.[n - 1], 0))}</text>${macd}${xl}</svg>
+    <p class="muted" style="font-size:12px;margin:4px 0 0"><span style="color:var(--fg)">━</span> kurs <span style="color:#2f6fdb">━</span> SMA 12 <span style="color:var(--accent-ink)">━</span> SMA 36 · skyen er Ichimoku, grønn når span A er over span B · GC/DC er kryss mellom snittene${logg ? " · logaritmisk skala" : ""}.</p>`;
+}
+function taRad(r){
+  const d = r.dag, aapen = S.taAapen === r.ticker, tf = S.taTf || "dag";
+  const p = r.poeng, farge = p >= 3 ? "ok" : p <= -3 ? "warn" : "";
+  const deler = [`avstand ${sgn(d.dist36, " %")}${d.strukket ? " (strukket)" : ""}`, d.sky ? (d.sky === "i" ? "i skyen" : d.sky + " skyen") : "", d.macd_indeks != null ? "MACD " + nTall(d.macd_indeks, 0) : "", d.ratio_over_ma36 == null ? "" : d.ratio_over_ma36 ? "sterkere enn S&P 500" : "svakere enn S&P 500", r.over_3aar == null ? "" : r.over_3aar ? "over 3-årssnittet" : "under 3-årssnittet"].filter(Boolean);
+  const serie = NY.taSerie?.serier?.[r.ticker]?.[tf];
+  const tfd = r[tf] || {};
+  return `<div class="panel stack" style="gap:8px">
+    <button class="tarad" data-ta="${esc(r.ticker)}" aria-expanded="${aapen}" style="all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;width:100%">
+      <span class="tnum muted" style="min-width:22px">${r.plass}</span>
+      <span style="flex:1;min-width:0"><b>${esc(r.navn)}</b> <span class="muted" style="font-size:12px">${esc(r.ticker)}</span>
+        <span class="row" style="gap:4px;margin-top:4px;flex-wrap:wrap">${taChip("dag", d.tns)}${taChip("uke", r.uke?.tns)}${taChip("måned", r.maaned?.tns)}</span>
+        <span class="muted" style="font-size:12px;display:block;margin-top:2px">${esc(deler.join(" · "))}</span></span>
+      <span class="pill ${farge} tnum" style="font-size:14px" title="Poeng på dagsgraf, fra −6 til +6">${p > 0 ? "+" : ""}${esc(nTall(p, 1))}</span></button>
+    ${aapen ? `<div class="stack" style="gap:6px">
+      <div class="subtabs" role="tablist">${TA_TF.map(([k, l]) => `<button class="btn small ${tf === k ? "primary" : ""}" data-tatf="${k}">${l}</button>`).join("")}</div>
+      ${taGraf(serie, tf)}
+      <p style="margin:0;font-size:14px">TNS på ${esc(TA_TF.find(x => x[0] === tf)[1].toLowerCase())}: <b>${esc(TNS_TXT[tfd.tns] || "ukjent")}</b>${tfd.tns_siden ? " siden " + esc(kortDato(tfd.tns_siden)) : ""}${tfd.siste_signal ? ` · siste kryss: ${esc(tfd.siste_signal.type === "GC" ? "golden cross" : "death cross")} ${esc(kortDato(tfd.siste_signal.dato))}` : ""} · avstand til SMA 36: ${esc(sgn(tfd.dist36, " %"))}${tfd.dist36_persentil != null ? ", høyere enn " + tfd.dist36_persentil + " % av egen historikk" : ""}.</p>
+    </div>` : ""}</div>`;
+}
+function vTA(){
+  const doc = NY.ta;
+  if (!doc) return `<div class="empty"><b>Ingen TA ennå.</b><br>Kursene hentes og regnes ut i hentingen hver morgen.</div>`;
+  const rader = (doc.items || []).slice().sort((a, b) => a.plass - b.plass), alder = doc.date ? daysSince(doc.date) : 0;
+  const long = rader.filter(r => r.dag.tns === "long").length, strukket = rader.filter(r => r.dag.strukket).length;
+  return `<div class="stack">
+    <div class="spread"><div class="eyebrow">Northstar dagsgraf · ${esc(kortDato(doc.date))}${alder > 0 ? ` · ${alder} d gammel` : ""}</div><span class="muted" style="font-size:12px">beste øverst</span></div>
+    <div class="tiles"><div class="tile"><span class="big tnum">${long}<span class="muted">/${rader.length}</span></span><span class="lab">TNS long på dag</span></div>
+      <div class="tile"><span class="big tnum">${rader.filter(r => r.dag.sky === "over").length}</span><span class="lab">over skyen</span></div>
+      <div class="tile"><span class="big tnum">${strukket}</span><span class="lab">strukket fra SMA 36</span></div></div>
+    ${rader.map(taRad).join("")}
+    ${(doc.feil || []).length ? `<p class="muted" style="font-size:13px">Mangler: ${esc(doc.feil.map(f => f.navn + " (" + f.feil + ")").join("; "))}</p>` : ""}
+    <details class="panel"><summary style="cursor:pointer"><b>Slik regnes poengene</b></summary><p style="font-size:14px">${esc("TNS long +2, short −2. Kurs over SMA 36 +1, under −1. SMA 12 over SMA 36 +1, under −1. Over skyen +1, under −1. Indexed MACD over 50 +0,5, under −0,5. Sterkere enn S&P 500 (ratio over sitt SMA 36) +0,5, svakere −0,5. Likt poeng sorteres på avstand til SMA 36, minst strukket først. Strukket betyr at avstanden er høyere enn 90 % av dagene i instrumentets egen historikk.")}</p>
+      <p class="muted" style="font-size:12px">${esc(doc.kilde || "")} ${esc(doc.metode || "")} En mekanisk oppsummering av indikatorene, ikke et handelsråd.</p></details></div>`;
+}
+
+/* Ukentlig AI-oppsummering (data/ai-uke/<uke>.json) legges oppå det koden har laget daglig:
+   norsk sammendrag for studier (pmid) og meldinger og nyheter (url). Finnes det ikke, vises originalen. */
+function aiLag(x){
+  const k = x && (x.pmid ? "p:" + x.pmid : x.url ? "u:" + x.url : null), o = k && NY.aiKart ? NY.aiKart[k] : null;
+  return o ? {...x, ...o, sprak: "nb", ai: true} : x;
+}
+function ukesbrevKort(){
+  const u = NY.aiUke; if (!u || !(u.ukesbrev || []).length || daysSince(u.date || "2000-01-01") > 7) return "";
+  return `<details class="panel"><summary style="cursor:pointer"><b>Uka oppsummert</b> <span class="muted" style="font-size:13px">${esc(String(u.uke || "").replace("-W", ", uke "))}</span></summary>
+    <ul style="margin:8px 0 0;padding-left:18px">${u.ukesbrev.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>`;
+}
 /*NYTT-END*/
 function vTools(){
   const faner = [["kokk","Kokk"],["gitar","Gitar"],["beslutning","Beslutninger"],["frister","Frister"],["retning","Retning"],["samling","Samling"]].filter(([k]) => !pausert(k));
@@ -3608,19 +3698,20 @@ function vStudier(){
 
 /* finans + nyheter */
 function newsCard(n){
+  n = aiLag(n);
   const url = safeUrl(n.url);
   return `<article class="news ${n.kind === "Børsmelding" ? "hot" : ""}">
     <div class="spread"><span class="catchip">${esc(n.company || n.category || "")}</span><span class="muted tnum" style="font-size:12px">${esc([n.kind, n.time].filter(Boolean).join(" · "))}</span></div>
-    <h3>${esc(n.title)}</h3>
-    ${n.summary ? `<p>${esc(n.summary)}</p>` : ""}
+    <h3${n.sprak && n.sprak !== "nb" && n.sprak !== "no" ? ` lang="${esc(n.sprak)}"` : ""}>${esc(n.title)}</h3>
+    ${n.summary ? `<p${n.sprak && n.sprak !== "nb" && n.sprak !== "no" ? ` lang="${esc(n.sprak)}"` : ""}>${esc(n.summary)}</p>` : ""}
     ${n.why ? `<p class="why">${esc(n.why)}</p>` : ""}
     <div class="spread">${url ? `<a class="link" href="${esc(url)}" target="_blank" rel="noopener">${esc(n.source || "Kilde")}</a>` : "<span></span>"}${saveBtn("news", String(n.url || n.title))}</div>
   </article>`;
 }
 function vFinance(){
-  const sub = S.finSub === "trading" ? "pos" : (S.finSub || "pos");
-  const tabs = `<div class="subtabs">${[["pos","Posisjoner"],["news","Meldinger"],["ma36","36MA-status"],["short","Short"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-fsub="${k}">${l}</button>`).join("")}</div>`;
-  const body = sub === "ma36" ? vMa36() : sub === "short" ? vShort() : sub === "news" ? `<div class="stack">${vFinNews()}${vNasdaq()}</div>` : `<div class="stack">${vTrading()}${posKontekst()}</div>`;
+  const sub = S.finSub === "trading" ? "pos" : (S.finSub || "ta");
+  const tabs = `<div class="subtabs">${[["ta","TA-posisjoner"],["news","Meldinger"],["ma36","36MA-status"],["short","Short"],["pos","Breakout-trading"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-fsub="${k}">${l}</button>`).join("")}</div>`;
+  const body = sub === "ta" ? vTA() : sub === "ma36" ? vMa36() : sub === "short" ? vShort() : sub === "news" ? `<div class="stack">${vFinNews()}${vNasdaq()}</div>` : `<div class="stack">${vTrading()}${posKontekst()}</div>`;
   return `<div class="stack">${tabs}${body}</div>`;
 }
 function vFinNews(){
@@ -5325,6 +5416,8 @@ document.addEventListener("click", async e => {
   const hl = t.closest("[data-hl]"); if (hl) { const v = hl.dataset.hl; $("#hurtig")?.remove();
     if (v === "fangst") { go("notater"); N.open = null; N.importing = false; N.capturing = true; render(); } else if (v === "journal") { go("rapport"); } return true; }
   const pz = t.closest("[data-pause]"); if (pz) { byttPause(pz.dataset.pause); return true; }
+  const ta = t.closest("[data-ta]"); if (ta) { S.taAapen = S.taAapen === ta.dataset.ta ? null : ta.dataset.ta; render(); return true; }
+  const tf = t.closest("[data-tatf]"); if (tf) { S.taTf = tf.dataset.tatf; render(); return true; }
   const fo = t.closest("[data-fristok]"); if (fo) { fristOk(fo.dataset.fristok); return true; }
   const fy = t.closest("[data-fyll]"); if (fy) { const ta = $("#" + fy.dataset.fyll); if (ta && !ta.value.trim()) { ta.value = fy.dataset.tekst; ta.dispatchEvent(new Event("input", {bubbles: true})); } fy.remove(); return true; }
   if (t.closest("#hurtigknapp")) { hurtigArk(); return true; }
@@ -5551,8 +5644,8 @@ function loadLearnDoc(path, key, def){
 async function boot(){
   // Settes før første tegning: ellers viser visningene «ikke tilgjengelig» mens appen kobler til.
   S.kobler = !!window.claude?.use;
-  const h = (location.hash || "").slice(1); S.gSub = store.get("mp.gsub") || "fb"; S.finSub = store.get("mp.fsub") || "pos"; S.hSub = store.get("mp.hsub") || "studier"; S.ukeSub = store.get("mp.ukesub") || "debrief"; S.mSub = store.get("mp.msub") || "status"; S.bSub = store.get("mp.bsub") || "oversikt"; S.retSub = store.get("mp.retsub") || "ark"; try { S.per = JSON.parse(store.get("mp.per") || "{}") || {}; } catch { S.per = {}; } S.vkSub = store.get("mp.vksub") || "trading"; S.rapSub = store.get("mp.rapsub") || "uke"; S.scTab = store.get("mp.sctab") || "vekst"; S.akTab = store.get("mp.aktab") || "minervini"; for (const [k, n] of [["shopSel", "mp.shopsel"], ["shopPort", "mp.shopport"], ["shopDone", "mp.shopdone"]]) { try { S[k] = JSON.parse(store.get(n) || "null") || (k === "shopPort" ? {} : []); } catch { S[k] = k === "shopPort" ? {} : []; } } { let ms = null; try { ms = JSON.parse(store.get("mp.masort") || "null"); } catch {} S.maSort = ms && MA_SORTS[ms.k] && (ms.dir === 1 || ms.dir === -1) ? ms : {k: "q", dir: -1}; }
-  go(VIEWS.includes(h) ? h : (store.get("mp.view") || "idag"));
+  const h = (location.hash || "").slice(1); S.gSub = store.get("mp.gsub") || "fb"; S.finSub = store.get("mp.fsub") || "ta"; S.hSub = store.get("mp.hsub") || "studier"; S.ukeSub = store.get("mp.ukesub") || "debrief"; S.mSub = store.get("mp.msub") || "status"; S.bSub = store.get("mp.bsub") || "oversikt"; S.retSub = store.get("mp.retsub") || "ark"; try { S.per = JSON.parse(store.get("mp.per") || "{}") || {}; } catch { S.per = {}; } S.vkSub = store.get("mp.vksub") || "trading"; S.rapSub = store.get("mp.rapsub") || "uke"; S.scTab = store.get("mp.sctab") || "vekst"; S.akTab = store.get("mp.aktab") || "minervini"; for (const [k, n] of [["shopSel", "mp.shopsel"], ["shopPort", "mp.shopport"], ["shopDone", "mp.shopdone"]]) { try { S[k] = JSON.parse(store.get(n) || "null") || (k === "shopPort" ? {} : []); } catch { S[k] = k === "shopPort" ? {} : []; } } { let ms = null; try { ms = JSON.parse(store.get("mp.masort") || "null"); } catch {} S.maSort = ms && MA_SORTS[ms.k] && (ms.dir === 1 || ms.dir === -1) ? ms : {k: "q", dir: -1}; }
+  go(VIEWS.includes(h) || ALIAS[h] ? h : (store.get("mp.view") || "idag"));
   loadGeo(); loadHist();
   const offline = () => { S.kobler = false; ["geo","hist","own","vg3"].forEach(k => { S.L[k] = {s:{}, settings: defaultSettings(k), stats:{}}; S.Lloaded[k] = true; }); render(); };
   if (!window.claude?.use) { offline(); return; }
