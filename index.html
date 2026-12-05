@@ -1743,6 +1743,7 @@ function nyAbonner(db){
   on("brief", a => { NY.brief = senest(a)[0] || null; }, () => S.view === "idag");
   on("cot", a => { NY.cot = senest(a)[0] || null; }, () => S.view === "marked" && S.mSub === "mer");
   on("ta", a => { NY.ta = a.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)) || String(y.generated_at).localeCompare(String(x.generated_at)))[0] || null; }, () => S.view === "finans" && S.finSub === "ta");
+  on("ta-test", a => { NY.taTest = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "ta");
   on("ta-serie", a => { NY.taSerie = a[0] || null; }, () => S.view === "finans" && S.finSub === "ta" && !!S.taAapen);
   on("ai-uke", a => { const k = {}; a.slice().sort((x, y) => String(x.uke || x.id).localeCompare(String(y.uke || y.id))).forEach(d => {
       Object.entries(d.studier || {}).forEach(([p, o]) => { k["p:" + p] = o; }); Object.entries(d.lenker || {}).forEach(([u, o]) => { k["u:" + u] = o; }); });
@@ -3160,7 +3161,7 @@ const taChip = (l, t) => `<span class="pill ${t?.tns === "long" ? "ok" : t?.tns 
 function taGraf(s, tf){
   if (!s || !s.c || s.c.length < 10) return `<p class="muted">For lite data til graf.</p>`;
   const n = s.c.length, m = (s.skyA || []).length, W = 640, VP = s.vp ? 46 : 0, L = 44, Rm = 8 + VP, w = W - L - Rm;
-  const paneler = [["dist", 52], ["macd", 40], ...(s.ratio ? [["ratio", 40]] : []), ...(s.ratioG ? [["ratioG", 40]] : [])];
+  const paneler = [["dist", 52], ["macd", 40], ...(s.ratio ? [["ratio", 40]] : []), ...(s.ratioG ? [["ratioG", 40]] : []), ...(s.ratioS ? [["ratioS", 40]] : [])];
   const H1 = 200, gap = 14, H = H1 + paneler.reduce((a, [, h]) => a + h + gap, 0) + 18;
   const tall = [...s.c, ...(s.s12 || []), ...(s.s36 || []), ...(s.e55 || []), ...(s.skyA || []), ...(s.skyB || [])].filter(v => typeof v === "number" && v > 0);
   const lo = Math.min(...tall), hi = Math.max(...tall), logg = hi / lo > 3;
@@ -3188,9 +3189,9 @@ function taGraf(s, tf){
       (s.dist || []).forEach((v, i) => { if (typeof v !== "number") return; under += `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${yy(0).toFixed(1)}" y2="${yy(v).toFixed(1)}" stroke="${v >= 0 ? "var(--ok)" : "var(--accent)"}" stroke-width="${Math.max(1, w / m * .7).toFixed(1)}" opacity=".7"/>`; }); }
     if (k === "macd") { const yy = v => top + h - 2 - (h - 4) * v / 100;
       under += `<text x="${L}" y="${top - 2}" font-size="10" fill="var(--muted)">Indexed MACD: ${esc(nTall(s.macd?.[n - 1], 0))}</text><line x1="${L}" x2="${W - Rm}" y1="${yy(50)}" y2="${yy(50)}" stroke="var(--line)" stroke-dasharray="3 3"/>${linje(s.macd, "var(--fg)", 1.2, "", yy)}`; }
-    if (k === "ratio" || k === "ratioG") { const a = s[k], b = s[k + "36"], v = [...a, ...(b || [])].filter(z => typeof z === "number" && z > 0); if (v.length) {
+    if (k === "ratio" || k === "ratioG" || k === "ratioS") { const a = s[k], b = s[k + "36"], v = [...a, ...(b || [])].filter(z => typeof z === "number" && z > 0); if (v.length) {
       const rl = Math.log(Math.min(...v)), rh = Math.log(Math.max(...v)) || rl + 1, yy = z => top + h - 2 - (h - 4) * (Math.log(z) - rl) / ((rh - rl) || 1);
-      under += `<text x="${L}" y="${top - 2}" font-size="10" fill="var(--muted)">Ratio mot ${k === "ratio" ? "S&amp;P 500" : "gull"} med SMA 36</text>${linje(a, "var(--fg)", 1.1, "", yy)}${linje(b, "var(--accent)", 1.2, "", yy)}`; } }
+      under += `<text x="${L}" y="${top - 2}" font-size="10" fill="var(--muted)">Ratio mot ${k === "ratio" ? "S&amp;P 500" : k === "ratioG" ? "gull" : esc(s.sektor || "sektor")} med SMA 36</text>${linje(a, "var(--fg)", 1.1, "", yy)}${linje(b, "var(--accent)", 1.2, "", yy)}`; } }
     yo += h + gap;
   }
   const dato = i => esc(kortDato(s.t[i]) + (tf === "dag" ? "" : String(s.t[i]).slice(2, 4)));
@@ -3205,6 +3206,7 @@ function taRad(r){
   const merker = [d.lavrisiko ? `<span class="pill ok">lavere risiko inngang</span>` : "", d.strukket ? `<span class="pill warn">strukket</span>` : ""].join("");
   const deler = [`avstand ${sgn(d.dist36, " %")}`, d.sky ? (d.sky === "i" ? "i skyen" : d.sky + " skyen") : "", d.macd_indeks != null ? "MACD " + nTall(d.macd_indeks, 0) : "",
     d.ratio_over_ma36 == null ? "" : d.ratio_over_ma36 ? "sterkere enn S&P 500" : "svakere enn S&P 500", d.ratio_gull_over_ma36 == null ? "" : d.ratio_gull_over_ma36 ? "sterkere enn gull" : "svakere enn gull",
+    r.sektor?.dag == null ? "" : (r.sektor.dag ? "sterkere enn " : "svakere enn ") + r.sektor.navn + " (" + r.sektor.etf + ")",
     r.over_3aar == null ? "" : r.over_3aar ? "over 3-årssnittet" : "under 3-årssnittet"].filter(Boolean);
   const serie = NY.taSerie?.serier?.[r.ticker]?.[tf], t = r[tf] || {}, tfNavn = TA_TF.find(x => x[0] === tf)[1].toLowerCase();
   const sky = [t.sky ? (t.sky === "i" ? "i skyen" : t.sky + " skyen") : "", t.sky_retning ? "skyen " + t.sky_retning : "", t.sky_framover ? "skyen framover er " + t.sky_framover : ""].filter(Boolean).join(", ");
@@ -3214,13 +3216,27 @@ function taRad(r){
       <span style="flex:1;min-width:0"><b>${esc(r.navn)}</b> <span class="muted" style="font-size:12px">${esc(r.ticker)}</span>
         <span class="row" style="gap:4px;margin-top:4px;flex-wrap:wrap">${taChip("Dag", r.dag)}${taChip("Uke", r.uke)}${taChip("Måned", r.maaned)}${merker}</span>
         <span class="muted" style="font-size:12px;display:block;margin-top:2px">${esc(deler.join(" · "))}</span></span>
-      <span class="pill ${farge} tnum" style="font-size:14px" title="Samlet poeng: dag 50 %, uke 30 %, måned 20 %">${esc(taP(p))}</span></button>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="pill ${farge} tnum" style="font-size:14px" title="Samlet poeng: dag 50 %, uke 30 %, måned 20 %">${esc(taP(p))}</span>${r.endring_uke != null ? `<span class="tnum ${r.endring_uke > 0 ? "pos" : r.endring_uke < 0 ? "neg" : "muted"}" style="font-size:12px" title="Endring i samlet poeng siden forrige uke">${esc(taP(r.endring_uke))} på uka</span>` : ""}</span></button>
     ${aapen ? `<div class="stack" style="gap:6px">
       <div class="subtabs" role="tablist">${TA_TF.map(([k, l]) => `<button class="btn small ${tf === k ? "primary" : ""}" data-tatf="${k}">${l}</button>`).join("")}</div>
       ${taGraf(serie, tf)}
       <p style="margin:0;font-size:14px">På ${esc(tfNavn)}: TNS <b>${esc(TNS_TXT[t.tns] || "ukjent")}</b>${t.tns_siden ? " siden " + esc(kortDato(t.tns_siden)) : ""}${t.siste_signal ? ` · siste kryss ${esc(t.siste_signal.type === "GC" ? "golden cross" : "death cross")} ${esc(kortDato(t.siste_signal.dato))}` : ""} · poeng ${esc(taP(t.poeng))}.
         Avstand til SMA 36 ${esc(sgn(t.dist36, " %"))}${t.dist36_persentil != null ? " (høyere enn " + t.dist36_persentil + " % av egen historikk)" : ""}${t.dist_ema55 != null ? ", til EMA 55 " + esc(sgn(t.dist_ema55, " %")) : ""}.${sky ? " " + esc(sky.charAt(0).toUpperCase() + sky.slice(1)) + "." : ""}${t.lavrisiko ? " Lavere risiko inngang: ikke strukket, og nettopp ute av en konsolidering." : t.utbrudd ? " Utbrudd fra konsolidering, men strukket." : ""}${tf === "maaned" && r.dist_3aar != null ? ` Avstand til 3-årssnittet ${esc(sgn(r.dist_3aar, " %"))}.` : ""}${t.sky == null ? " For kort historikk til Ichimoku på denne tidsrammen (trenger 78 stolper)." : ""}${t.macd_indeks == null ? " For kort historikk til Indexed MACD (trenger 132 stolper)." : ""}</p>
     </div>` : ""}</div>`;
+}
+function taPortefolje(doc){
+  const pf = doc.portefolje || []; if (!pf.length) return "";
+  const rad = x => x.dag ? taRad({...x, plass: x.maalvekt != null ? nTall(x.maalvekt, 0) + " %" : ""}) :
+    `<div class="panel" style="display:flex;gap:10px;align-items:center"><span class="tnum muted" style="min-width:22px">${x.maalvekt != null ? esc(nTall(x.maalvekt, 0)) + " %" : ""}</span><span style="flex:1"><b>${esc(x.navn || "")}</b><span class="muted" style="font-size:12px;display:block">${esc(x.merknad || "")}</span></span></div>`;
+  return `<details class="sek" open data-sek="ta-portefolje"><summary><b>Høyrisikoporteføljen</b> <span class="muted" style="font-size:13px">målvekt til venstre${doc.forrige_uke_dato ? ", endring mot " + esc(kortDato(doc.forrige_uke_dato)) : ""}</span></summary><div class="stack" style="margin-top:8px">${pf.map(rad).join("")}</div></details>`;
+}
+function taTestPanel(){
+  const t = NY.taTest; if (!t || !(t.resultat || []).length) return "";
+  const c = x => x == null ? "–" : nTall(x, 2), rad = r => `<tr${r.vekter && r.vekter[0] === .5 && r.vekter[1] === .3 ? ' style="font-weight:600"' : ""}><td>${esc(r.vekting)}</td>${[20, 60].map(h => { const x = r["h" + h]; return x ? `<td class="tnum">${c(x.ic)}</td><td class="tnum">${x.t == null ? "–" : nTall(x.t, 1)}</td><td class="tnum">${esc(sgn(x.spredning_pp, " pp"))}</td><td class="tnum">${x.treff} %</td>` : "<td colspan=4>–</td>"; }).join("")}</tr>`;
+  return `<details class="panel"><summary style="cursor:pointer"><b>Holder poengene?</b> <span class="muted" style="font-size:13px">${esc(t.konklusjon?.i_bruk || "")}, etterprøvd ${esc(kortDato(t.date))}</span></summary>
+    <p style="font-size:14px">${esc(t.konklusjon?.tekst || "")}</p>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th rowspan="2">Vekting</th><th colspan="4">20 dager</th><th colspan="4">60 dager</th></tr><tr><th>IC</th><th>t</th><th>topp mot bunn</th><th>treff</th><th>IC</th><th>t</th><th>topp mot bunn</th><th>treff</th></tr></thead><tbody>${t.resultat.map(rad).join("")}</tbody></table></div>
+    <p class="muted" style="font-size:12px">${esc("IC er rangkorrelasjonen mellom poeng og avkastningen etterpå, på tvers av instrumentene samme dag. 0 er ingen sammenheng. t over 2 regnes som tydelig (bare dager som ikke overlapper). Topp mot bunn er øverste tredjedel minus nederste, i prosentpoeng. " + (t.periode ? "Periode " + kortDato(t.periode.fra) + t.periode.fra.slice(0, 4) + " til " + kortDato(t.periode.til) + t.periode.til.slice(0, 4) + ", " + t.instrumenter + " instrumenter. " : "") + "Uten kurtasje. Lite utvalg, så tallene er usikre.")}</p></details>`;
 }
 function vTA(){
   const doc = NY.ta;
@@ -3234,7 +3250,9 @@ function vTA(){
       <div class="tile"><span class="big tnum">${rader.filter(r => r.dag.sky === "over").length}</span><span class="lab">over skyen på dag</span></div>
       <div class="tile"><span class="big tnum">${rader.filter(r => r.dag.lavrisiko).length}</span><span class="lab">lavere risiko inngang</span></div>
       <div class="tile"><span class="big tnum">${rader.filter(r => r.dag.strukket).length}</span><span class="lab">strukket fra SMA 36</span></div></div>
-    ${rader.map(taRad).join("")}
+    ${taPortefolje(doc)}
+    <details class="sek" open data-sek="ta-alle"><summary><b>Alle du følger</b> <span class="muted" style="font-size:13px">${rader.length} rangert</span></summary><div class="stack" style="margin-top:8px">${rader.map(taRad).join("")}</div></details>
+    ${taTestPanel()}
     ${(doc.feil || []).length ? `<p class="muted" style="font-size:13px">Mangler: ${esc(doc.feil.map(f => f.navn + " (" + f.feil + ")").join("; "))}</p>` : ""}
     <details class="panel"><summary style="cursor:pointer"><b>Slik regnes poengene</b></summary>
       <p style="font-size:14px">${esc("Hver tidsramme får poeng fra −6,5 til +6,5: TNS long +2, short −2. Kurs over SMA 36 +1, under −1. SMA 12 over SMA 36 +1, under −1. Over skyen +1, under −1. Skyen framover grønn +0,5, rød −0,5. Indexed MACD over 50 +0,5, under −0,5. Sterkere enn S&P 500 og enn gull (ratio over sitt SMA 36) +0,25 hver, svakere −0,25 hver.")}</p>
