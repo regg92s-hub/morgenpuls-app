@@ -1108,7 +1108,18 @@ function urlB64ToUint8(base64){
   return arr;
 }
 function varselStoettet(){ return "Notification" in window && "serviceWorker" in navigator && "PushManager" in window; }
+/* Push til telefonen går via appen ntfy (05.12.2026). Web push fra denne appen ble aldri satt opp
+   (VAPID-nøklene mangler), så panelet viser bare det som faktisk virker. */
 function varselPanel(){
+  const emne = S.pushCfg?.ntfy_topic, server = (S.pushCfg?.server || "https://ntfy.sh").replace(/\/$/, "");
+  if (emne) return `<details class="panel"><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel på telefonen</summary>
+    <div class="stack" style="margin-top:10px;font-size:14px">
+      <p style="margin:0">Varslene kommer i appen <b>ntfy</b>. Installer den fra App Store eller Google Play, trykk + og abonner på emnet under. Server: ${esc(server.replace("https://", ""))}.</p>
+      <div class="row" style="gap:6px;align-items:center"><code style="user-select:all;word-break:break-all">${esc(emne)}</code><button class="btn small" data-kopier="${esc(emne)}">Kopier</button></div>
+      <p class="muted" style="font-size:12px;margin:0">Emnet er hemmelig: den som kjenner det, kan lese varslene. Test med workflowen Push-test i GitHub Actions.</p></div></details>`;
+  return varselPanelGammel();
+}
+function varselPanelGammel(){
   const inn = S.varselInns || {};
   const pa = inn.pa !== false;
   const perm = varselStoettet() ? Notification.permission : "unsupported";
@@ -5458,6 +5469,7 @@ document.addEventListener("click", async e => {
   const ta = t.closest("[data-ta]"); if (ta) { S.taAapen = S.taAapen === ta.dataset.ta ? null : ta.dataset.ta; render(); return true; }
   const tf = t.closest("[data-tatf]"); if (tf) { S.taTf = tf.dataset.tatf; render(); return true; }
   const fo = t.closest("[data-fristok]"); if (fo) { fristOk(fo.dataset.fristok); return true; }
+  const kp = t.closest("[data-kopier]"); if (kp) { try { navigator.clipboard.writeText(kp.dataset.kopier).then(() => toast("Kopiert"), () => toast("Kunne ikke kopiere")); } catch { toast("Kunne ikke kopiere"); } return true; }
   const fy = t.closest("[data-fyll]"); if (fy) { const ta = $("#" + fy.dataset.fyll); if (ta && !ta.value.trim()) { ta.value = fy.dataset.tekst; ta.dispatchEvent(new Event("input", {bubbles: true})); } fy.remove(); return true; }
   if (t.closest("#hurtigknapp")) { hurtigArk(); return true; }
   if (t.closest("#gatil") || t.closest("#aapnepalett")) { palettApne(); return true; }
@@ -5695,6 +5707,7 @@ async function boot(){
     // Nyeste dag vises alltid, med mindre brukeren selv har valgt en eldre dag i denne økten.
     const keep = S.feeds.findIndex(x => x.date === curDate); S.feedIdx = S.feedManual && keep >= 0 ? keep : 0; subscribeTp(); render();
   }, () => {});
+  db.doc("config/push").onSnapshot(s => { S.pushCfg = s.exists ? thaw(s) : null; }, () => {});
   db.doc("config/main").onSnapshot(s => { S.config = s.exists ? thaw(s) : null; if (S.view === "helse") render(); else renderHeader(); }, () => {});
   db.collection("recipes").onSnapshot(snap => { S.recipes = snap.docs.map(d => ({id: d.id, ...thaw(d)})).sort((a,b) => String(b.updated_at||"").localeCompare(String(a.updated_at||""))); if (inV("kokk") && S.recipeMode !== "edit" && S.recipeMode !== "new") render(); else renderHeader(); }, () => {});
   db.collection("gitar-ovelser").onSnapshot(snap => { S.gItems = snap.docs.map(d => ({id: d.id, ...thaw(d)})).sort((a,b) => String(a.name).localeCompare(String(b.name), "nb")); if (inV("gitar") && S.gSub === "log") render(); }, () => {});
