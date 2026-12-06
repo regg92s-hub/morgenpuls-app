@@ -1112,12 +1112,33 @@ function varselStoettet(){ return "Notification" in window && "serviceWorker" in
    (VAPID-nøklene mangler), så panelet viser bare det som faktisk virker. */
 function varselPanel(){
   const emne = S.pushCfg?.ntfy_topic, server = (S.pushCfg?.server || "https://ntfy.sh").replace(/\/$/, "");
+  if (S.vapidPriv) return `<details class="panel" open><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel rett i appen: siste steg</summary>
+    <div class="stack" style="margin-top:10px;font-size:14px">
+      <p style="margin:0">Nøkkelparet er laget på denne enheten. Den offentlige nøkkelen er lagret i repoet. Den private vises bare nå:</p>
+      <div class="row" style="gap:6px;align-items:center"><code style="user-select:all;word-break:break-all">${esc(S.vapidPriv)}</code><button class="btn small" data-kopier="${esc(S.vapidPriv)}">Kopier</button></div>
+      <p style="margin:0">Legg den inn i GitHub: repoet morgenpuls, Settings, Secrets and variables, Actions, New repository secret. Navn <code>VAPID_PRIVATE_KEY</code>, verdi den over. Trykk så «Slå på varsel på denne enheten» under.</p>
+      <p class="muted" style="font-size:12px;margin:0">Nøkkelen lagres ikke noe sted i appen eller repoet. Lukker du appen før den er lagt inn, lager du bare et nytt par.</p></div></details>${varselPanelGammel()}`;
   if (emne && !S.vapidPub) return `<details class="panel"><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel på telefonen</summary>
     <div class="stack" style="margin-top:10px;font-size:14px">
       <p style="margin:0">Varslene kommer i appen <b>ntfy</b>. Installer den fra App Store eller Google Play, trykk + og abonner på emnet under. Server: ${esc(server.replace("https://", ""))}.</p>
       <div class="row" style="gap:6px;align-items:center"><code style="user-select:all;word-break:break-all">${esc(emne)}</code><button class="btn small" data-kopier="${esc(emne)}">Kopier</button></div>
-      <p class="muted" style="font-size:12px;margin:0">Emnet er hemmelig: den som kjenner det, kan lese varslene. Test med workflowen Push-test i GitHub Actions.</p></div></details>`;
+      <p class="muted" style="font-size:12px;margin:0">Emnet er hemmelig: den som kjenner det, kan lese varslene. Test med workflowen Push-test i GitHub Actions.</p>
+      <p style="margin:0">Vil du heller ha varslene rett i Morgenpuls, uten ntfy? <button class="btn small primary" id="lagvapid">Sett opp varsel i appen</button></p></div></details>`;
   return varselPanelGammel();
+}
+/* Lager VAPID-nøkkelparet i nettleseren (WebCrypto, P-256). Offentlig nøkkel lagres i varsel/vapid,
+   den private vises én gang for å legges inn som GitHub-hemmelighet. Den lagres aldri. */
+async function lagVapid(){
+  if (!S.db) { toast("Logg inn først"); return; }
+  try {
+    const k = await crypto.subtle.generateKey({name: "ECDSA", namedCurve: "P-256"}, true, ["sign", "verify"]);
+    const j = await crypto.subtle.exportKey("jwk", k.privateKey);
+    const fra = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4)), c => c.charCodeAt(0));
+    const til = u => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const pub = new Uint8Array(65); pub[0] = 4; pub.set(fra(j.x), 1); pub.set(fra(j.y), 33);
+    await S.db.doc("varsel/vapid").set({public: til(pub), subject: "https://regg92s-hub.github.io/morgenpuls-app/", opprettet: new Date().toISOString()});
+    S.vapidPub = til(pub); S.vapidPriv = j.d; render();
+  } catch (e) { toast("Kunne ikke lage nøkler: " + (e && e.message || e)); }
 }
 function varselPanelGammel(){
   const inn = S.varselInns || {};
@@ -5394,6 +5415,7 @@ document.addEventListener("click", async e => {
   const t = e.target;
   if (await nyKlikk(t)) return;
   if (t.id === "varselpa") { varselSlaaPaa(); return true; }
+  if (t.id === "lagvapid") { lagVapid(); return true; }
   if (t.id === "varseltest") { varselTest(); return true; }
   if (t.id === "varselav2") { varselKobleFra(); return true; }
   if (t.id === "varsellagre") { varselLagre(); return true; }
