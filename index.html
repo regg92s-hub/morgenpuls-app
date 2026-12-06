@@ -1112,7 +1112,7 @@ function varselStoettet(){ return "Notification" in window && "serviceWorker" in
    (VAPID-nøklene mangler), så panelet viser bare det som faktisk virker. */
 function varselPanel(){
   const emne = S.pushCfg?.ntfy_topic, server = (S.pushCfg?.server || "https://ntfy.sh").replace(/\/$/, "");
-  if (emne) return `<details class="panel"><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel på telefonen</summary>
+  if (emne && !S.vapidPub) return `<details class="panel"><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel på telefonen</summary>
     <div class="stack" style="margin-top:10px;font-size:14px">
       <p style="margin:0">Varslene kommer i appen <b>ntfy</b>. Installer den fra App Store eller Google Play, trykk + og abonner på emnet under. Server: ${esc(server.replace("https://", ""))}.</p>
       <div class="row" style="gap:6px;align-items:center"><code style="user-select:all;word-break:break-all">${esc(emne)}</code><button class="btn small" data-kopier="${esc(emne)}">Kopier</button></div>
@@ -1130,7 +1130,7 @@ function varselPanelGammel(){
   const bryter = (k, l) => `<label class="lbl" style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" class="ncheck" data-vseks="${k}" ${seks[k] !== false ? "checked" : ""}><span>${l}</span></label>`;
   return `<details class="panel"${abonnert ? "" : ""}><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel ${abonnert && pa ? "· på" : ""}</summary>
     <div class="stack" style="margin-top:10px">
-      <p class="muted" style="font-size:13px">Push morgen og kveld, sendt fra kjøringen i skyen. ${!S.vapidPub ? "<b>Mangler oppsett:</b> VAPID-nøklene er ikke lagt inn i repoet ennå." : ""}</p>
+      <p class="muted" style="font-size:13px">Push rett til denne appen: dagsvarsler, TA-varsler, kontrollen og feil i kjøringene. På iPhone må appen være lagt til på Hjem-skjermen og åpnet derfra. ${!S.vapidPub ? "<b>Mangler oppsett:</b> nøkkelen er ikke lagt inn i repoet ennå." : ""}</p>
       ${perm !== "granted" || !abonnert
         ? `<div><button class="btn primary small" id="varselpa" ${!S.vapidPub || S.varselBusy ? "disabled" : ""}>${S.varselBusy ? "Kobler til…" : "Slå på varsel på denne enheten"}</button>
            ${perm === "denied" ? `<p class="warn" style="font-size:13px">Varsler er blokkert i nettleserinnstillingene. Skru dem på der først.</p>` : ""}</div>`
