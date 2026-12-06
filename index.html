@@ -75,6 +75,9 @@ h3{font-size:17px;font-weight:700;line-height:1.3}
 p{margin:0}
 .muted{color:var(--muted)}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.kilde{font-size:11px;color:var(--muted);font-weight:400}.kilde.gml{color:var(--warn-ink)}
+.foreldet{opacity:.62;filter:grayscale(.5)}
+.gjsteg{display:flex;gap:4px;flex-wrap:wrap}.gjsteg span{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}.gjsteg span.naa{border-color:var(--accent);color:var(--fg);font-weight:600}.gjsteg span.ferdig{background:var(--ok-soft);color:var(--fg)}
 .stack{display:grid;gap:12px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .spread{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
@@ -985,7 +988,7 @@ const feed = () => S.feeds[S.feedIdx] || null;
 /* ---------- navigasjon ---------- */
 const VIEWS = ["idag","helse","finans","marked","nyheter","verktoy","laering","rapport","notater","sok"];
 // Gamle navn (lenker, varsler, lagret fane) peker til sin plass i de nye fanene.
-const ALIAS = {trading: ["finans", "pos"], kokk: ["verktoy", "kokk"], gitar: ["verktoy", "gitar"], uke: ["rapport", "uke"], beslutning: ["verktoy", "beslutning"], retning: ["verktoy", "retning"]};
+const ALIAS = {trading: ["finans", "pos"], kokk: ["verktoy", "kokk"], gitar: ["verktoy", "gitar"], uke: ["rapport", "uke"], gjennomgang: ["rapport", "gjennomgang"], beslutning: ["verktoy", "beslutning"], retning: ["verktoy", "retning"]};
 const inV = n => S.view === n || (ALIAS[n] && S.view === ALIAS[n][0]);
 function go(v){ if (ALIAS[v]) { const [vw, sub] = ALIAS[v]; if (vw === "verktoy") S.vkSub = sub; if (vw === "rapport") S.rapSub = sub; if (vw === "finans") { S.finSub = sub; store.set("mp.fsub", sub); } v = vw; }
   if (!VIEWS.includes(v)) v = "idag"; S.view = v; try { history.replaceState(null, "", "#" + v); } catch {} store.set("mp.view", v);
@@ -1151,7 +1154,7 @@ function varselPanelGammel(){
   const bryter = (k, l) => `<label class="lbl" style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" class="ncheck" data-vseks="${k}" ${seks[k] !== false ? "checked" : ""}><span>${l}</span></label>`;
   return `<details class="panel"${abonnert ? "" : ""}><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel ${abonnert && pa ? "· på" : ""}</summary>
     <div class="stack" style="margin-top:10px">
-      <p class="muted" style="font-size:13px">Push rett til denne appen: dagsvarsler, TA-varsler, kontrollen og feil i kjøringene. På iPhone må appen være lagt til på Hjem-skjermen og åpnet derfra. ${!S.vapidPub ? "<b>Mangler oppsett:</b> nøkkelen er ikke lagt inn i repoet ennå." : ""}</p>
+      <p class="muted" style="font-size:13px">Push rett til denne appen: dagsvarsler, TA-varsler, kontrollen og feil i kjøringene. Trykk knappen under på telefonen og godta varsler i Chrome. ${!S.vapidPub ? "<b>Mangler oppsett:</b> nøkkelen er ikke lagt inn i repoet ennå." : ""}</p>
       ${perm !== "granted" || !abonnert
         ? `<div><button class="btn primary small" id="varselpa" ${!S.vapidPub || S.varselBusy ? "disabled" : ""}>${S.varselBusy ? "Kobler til…" : "Slå på varsel på denne enheten"}</button>
            ${perm === "denied" ? `<p class="warn" style="font-size:13px">Varsler er blokkert i nettleserinnstillingene. Skru dem på der først.</p>` : ""}</div>`
@@ -1228,6 +1231,7 @@ function vToday(){
   ${retningKort()}
   ${marketPulse()}
   ${kalCard()}
+  ${iMorgenKort()}
   ${dagsformCard()}
   ${pausert("sporsmal") ? "" : sporsmalCard()}
   ${S.db && !pausert("journal") ? journalCard() : ""}
@@ -1253,7 +1257,7 @@ function studyCard(s){
   const url = safeUrl(s.url || (s.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(s.pmid)}/` : ""));
   const pn = participants(s), meta = [["Deltakere", s.n], ["Varighet", s.duration], ["Tidsskrift", s.journal]].filter(x => x[1]);
   return `<article class="study">
-    <div class="spread"><span class="row" style="gap:6px"><span class="badge ${s.type==="RCT"?"rct":""}">${esc(s.type || "Studie")}</span>${pn >= 300 ? `<span class="badge big">300+</span>` : ""}${folgMerke(s)}</span><span class="muted" style="font-size:13px">${esc(s.theme || "")}</span></div>
+    <div class="spread"><span class="row" style="gap:6px"><span class="badge ${s.type==="RCT"?"rct":""}">${esc(s.type || "Studie")}</span>${pn >= 300 ? `<span class="badge big">300+</span>` : ""}${evidensMerke(s)}${folgMerke(s)}</span><span class="muted" style="font-size:13px">${esc(s.theme || "")}</span></div>
     <div class="en">${esc(s.title)}</div>
     ${s.summary ? `<div class="sum"><span class="eyebrow">${s.sprak === "en" ? "Konklusjon fra abstractet, engelsk" : "Sammendrag"}</span><p${s.sprak === "en" ? ' lang="en"' : ""}>${esc(s.summary)}</p></div>` : ""}
     ${meta.length ? `<div class="meta">${meta.map(([k,v]) => `<div>${k}<b>${esc(v)}</b></div>`).join("")}</div>` : ""}
@@ -1414,6 +1418,8 @@ function vForm(){
   return `<div class="stack">
     <div class="panel stack">
       <div class="spread"><h2>Dagsform</h2><span class="muted tnum" style="font-size:13px">${esc(siste.dag)}${alder > 1 ? ` · ${alder} d gammel` : ""}</span></div>
+      <div>${kildeLinje(["sovn", "form", "dag"])}</div>
+      ${(() => { const t = treSignaler(helsePer(), osloDate()); return t.signaler.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${t.signaler.map(x => `<span class="pill ${x.ute ? "warn" : x.status === "lærer" ? "" : "ok"}">${esc(x.navn)}: ${esc(x.status === "lærer" ? "lærer (" + x.laerer + "/14 dager)" : x.status + " normalen")}</span>`).join("")}<span class="muted" style="font-size:13px">${esc(t.tekst)}</span></div>` : ""; })()}
       <div class="tiles">
         <div class="tile static"><span class="big tnum">${sv ? fmtT(sv.sovn) : "–"}</span><span class="lab">søvn ${sv ? "natt til " + esc(sv.dag.slice(8) + "." + sv.dag.slice(5, 7)) : ""}</span></div>
         <div class="tile static"><span class="big tnum">${hv ? Math.round(hv.hrv.natt_snitt) : "–"}<small> ms</small></span><span class="lab">HRV${hv?.hrv?.status ? ", " + esc(garminNb(hv.hrv.status)) : ""}</span></div>
@@ -1776,12 +1782,16 @@ function nyAbonner(db){
   on("cot", a => { NY.cot = senest(a)[0] || null; }, () => S.view === "marked" && S.mSub === "mer");
   on("ta", a => { NY.ta = a.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)) || String(y.generated_at).localeCompare(String(x.generated_at)))[0] || null; }, () => S.view === "finans" && S.finSub === "ta");
   on("ta-test", a => { NY.taTest = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "ta");
+  on("trend-test", a => { NY.trendTest = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "ta");
   on("ta-serie", a => { NY.taSerie = a[0] || null; }, () => S.view === "finans" && S.finSub === "ta" && !!S.taAapen);
   on("ai-uke", a => { const k = {}; a.slice().sort((x, y) => String(x.uke || x.id).localeCompare(String(y.uke || y.id))).forEach(d => {
       Object.entries(d.studier || {}).forEach(([p, o]) => { k["p:" + p] = o; }); Object.entries(d.lenker || {}).forEach(([u, o]) => { k["u:" + u] = o; }); });
     NY.aiKart = k; NY.aiUke = senest(a.map(x => ({...x, date: x.uke || x.id})))[0] || null; }, () => ["idag", "helse", "finans", "nyheter"].includes(S.view));
   on("norsk", a => { NY.norsk = senest(a)[0] || null; }, () => S.view === "marked" && (S.mSub === "mer" || S.mSub === "makro"));
-  on("strom", a => { NY.strom = senest(a, 2); }, () => S.view === "marked" && S.mSub === "mer");
+  on("strom", a => { NY.strom = senest(a, 2); }, () => (S.view === "marked" && S.mSub === "mer") || S.view === "idag");
+  on("tilbaketrekk", a => { NY.tilbake = senest(a)[0] || null; }, () => S.view === "helse" || S.view === "idag");
+  on("selskap", a => { NY.selskap = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "news");
+  on("gjennomgang", a => { NY.gjennomgang = a; }, () => S.view === "rapport" && S.rapSub === "gjennomgang");
   on("hendelser", a => { NY.hendelser = senest(a.filter(x => (x.hendelser || []).length || !(x.feil || []).length))[0] || null; }, () => (S.view === "marked" && S.mSub === "makro") || (S.view === "finans" && S.finSub === "pos") || S.view === "idag");
   on("pivot", a => { NY.pivot = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "pos");
   on("innsider", a => { NY.innsider = senest(a)[0] || null; }, () => S.view === "finans" && S.finSub === "pos");
@@ -2543,6 +2553,7 @@ function retArkVis(){
       ${del("Mål for ett år", esc(a.mal_aar || "–"))}
       ${del("Prosjekt denne måneden", esc(a.prosjekt_mnd || "–"))}
       ${del("Daglige løft", liste(a.daglige_loft))}
+      ${(a.hvis_saa || []).length ? del("Hvis-så-planer", liste(a.hvis_saa)) : ""}
       ${del("Begrensninger", liste(a.begrensninger))}
       <p class="muted" style="font-size:12px;margin:0">Les gjennom en gang i måneden: stemmer visjonen fortsatt, og ble prosjektet gjort? Endrer du noe, lagres en ny versjon. De gamle står.</p></div>`
     : `<div class="panel stack"><h2>Arket</h2><p style="margin:0">Ingen versjon ennå. Den enkleste veien er Koe-dagen: kveldsøkta gir de to setningene og målene, og knappen der fyller ut skjemaet under.</p></div>`;
@@ -2553,6 +2564,7 @@ function retArkVis(){
       <label class="lbl">Mål for ett år<input id="ra-aar" class="txt" maxlength="300" value="${verdi("mal_aar")}"></label>
       <label class="lbl">Prosjekt for neste måned<input id="ra-mnd" class="txt" maxlength="300" value="${verdi("prosjekt_mnd")}"></label>
       <label class="lbl">Daglige løft, ett per linje<textarea id="ra-loft" class="txt" rows="3" maxlength="600" placeholder="Små handlinger hver dag som flytter deg mot visjonen">${verdi("daglige_loft")}</textarea></label>
+      <label class="lbl">Hvis-så-planer, én per linje<textarea id="ra-hvis" class="txt" rows="3" maxlength="800" placeholder="Når jeg kommer hjem fra jobb, så spiller jeg gitar i 10 minutter&#10;fredag: Når lunsjen er ferdig, så tar jeg fredagsblokken">${verdi("hvis_saa")}</textarea></label>
       <label class="lbl">Begrensninger, én per linje<textarea id="ra-begr" class="txt" rows="3" maxlength="600" placeholder="Det du ikke gjør, selv om det frister">${verdi("begrensninger")}</textarea></label>
       <div class="row"><button class="btn primary small" type="submit">Lagre som ny versjon</button></div></form></details>`;
   const eldre = NY.retArk.slice().sort((x, y) => String(y.opprettet).localeCompare(String(x.opprettet))).slice(1);
@@ -2563,7 +2575,7 @@ function retArkVis(){
 async function lagreArk(){
   const g = id => $("#" + id)?.value.trim() || "";
   const o = {type: "ark", anti_visjon: g("ra-anti"), visjon: g("ra-visjon"), mal_aar: g("ra-aar"), prosjekt_mnd: g("ra-mnd"),
-             daglige_loft: retLinjer(g("ra-loft")), begrensninger: retLinjer(g("ra-begr")), dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString()};
+             daglige_loft: retLinjer(g("ra-loft")), hvis_saa: retLinjer(g("ra-hvis")), begrensninger: retLinjer(g("ra-begr")), dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString()};
   if (!o.visjon && !o.anti_visjon) { toast("Skriv minst visjonen eller anti-visjonen"); return; }
   try { await S.db.doc("retning-ark/" + retId()).set(o); S.retUtkast = null; toast("Ny versjon av arket lagret"); } catch (err) { toast(writeErr(err)); }
 }
@@ -2743,6 +2755,7 @@ function retningKort(){
     <div class="spread"><div class="eyebrow">Retning</div>${a ? `<span class="muted tnum" style="font-size:12px">${esc(kortDato(a.dag))}</span>` : ""}</div>
     ${a?.visjon ? `<div style="font-size:15px"><b>${esc(a.visjon)}</b></div>` : ""}
     ${(a?.daglige_loft || []).length ? `<div class="muted" style="font-size:13px">I dag: ${a.daglige_loft.slice(0, 3).map(esc).join(" · ")}</div>` : ""}
+    ${(() => { const pl = dagensPlan(a?.hvis_saa, idag); return pl ? `<div style="font-size:14px">${esc(pl)}</div>` : ""; })()}
     ${merker.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${merker.map(([c, t]) => `<span class="mac ${c}">${esc(t)}</span>`).join("")}</div>` : ""}</button>`;
 }
 
@@ -2762,16 +2775,65 @@ function hrvAis(per, til){
     const s7 = ln.slice(Math.max(0, i - 6), i + 1).filter(x => x != null), base = ln.slice(Math.max(0, i - 60), i).filter(x => x != null);
     const v = s7.length >= 3 ? helseSnitt(s7) : null, m = base.length >= 14 ? helseSnitt(base) : null, sd = base.length >= 14 ? helseSd(base) : null;
     const lav = m != null && sd != null ? m - 0.5 * sd : null, hoy = m != null && sd != null ? m + 0.5 * sd : null;
+    // CV av lnRMSSD over 7 dager (Plews): stigende CV sammen med fallende snitt er det mønsteret som regnes som et faresignal.
+    const cv7 = s7.length >= 3 && v ? 100 * helseSd(s7) / v : null;
     return {dag, snitt7: v == null ? null : Math.exp(v), lav: lav == null ? null : Math.exp(lav), hoy: hoy == null ? null : Math.exp(hoy),
-            status: v == null || lav == null ? null : v < lav ? "under" : v > hoy ? "over" : "innenfor"};
+            status: v == null || lav == null ? null : v < lav ? "under" : v > hoy ? "over" : "innenfor", cv7, n7: s7.length, nBase: base.length};
+  }).map((r, i, a) => {
+    // Egen normal for CV: snittet av de 60 foregående dagenes CV, minst 14 verdier.
+    const f = a.slice(Math.max(0, i - 60), i).map(x => x.cv7).filter(x => x != null);
+    const cvNormal = f.length >= 14 ? helseSnitt(f) : null, cvSd = f.length >= 14 ? helseSd(f) : null;
+    return {...r, cvNormal, cvStatus: r.cv7 == null || cvNormal == null || cvSd == null ? null : r.cv7 > cvNormal + cvSd ? "høy" : r.cv7 < cvNormal - cvSd ? "lav" : "normal"};
   });
+}
+/* Dagsstatus med tre separate signaler mot egen normal: HRV (AIS-båndet), hvilepuls og søvn (28-dagers normal ± 1 SD).
+   Ingen samlet score, bare antallet utenfor og hvilke. Et signal uten moden normal (under 14 dager) telles ikke, men vises som «lærer». */
+function treSignaler(P, idag){
+  const ut = [];
+  const h = hrvAis(P.hrv, idag).filter(r => r.snitt7 != null).pop();
+  if (h && helseDager(h.dag, idag).length <= 3) ut.push(h.status ? {navn: "HRV", status: h.status === "innenfor" ? "innenfor" : h.status, ute: h.status !== "innenfor"} : {navn: "HRV", status: "lærer", laerer: Math.min(h.nBase, 14), ute: false});
+  for (const [navn, per, retn] of [["Hvilepuls", P.hvile, -1], ["Søvn", P.sovn, 1]]) {
+    const d = Object.keys(per || {}).sort().pop(); if (!d || helseDager(d, idag).length > 3) continue;
+    const n = egenNormal(per, d), v = per[d];
+    if (!n) { ut.push({navn, status: "lærer", laerer: normalAntall(per, d), ute: false}); continue; }
+    const st = v > n.hoy ? "over" : v < n.lav ? "under" : "innenfor";
+    ut.push({navn, status: st, ute: st !== "innenfor"});
+  }
+  const ute = ut.filter(x => x.ute);
+  return {signaler: ut, ute: ute.length, modne: ut.filter(x => x.status !== "lærer").length,
+          tekst: ut.length ? `${ute.length} av ${ut.filter(x => x.status !== "lærer").length} utenfor normalt` + (ute.length ? ": " + ute.map(x => x.navn + " " + x.status).join(", ") : "") : ""};
+}
+/* Banister-form fra daglig TRIMP (0 på dager uten økt): CTL er 42-dagers og ATL 7-dagers eksponentielt snitt,
+   form (TSB) er CTL minus ATL dagen før. Vanlig konvensjon, ikke tilpasset deg. Styrkeøkter gir lav TRIMP. */
+function banister(dagTrimp, fra, til, kCtl = 42, kAtl = 7){
+  const dager = helseDager(fra, til); let ctl = 0, atl = 0; const ut = [];
+  for (const d of dager) {
+    const tsb = ctl - atl, t = dagTrimp[d] || 0;
+    ctl += (t - ctl) / kCtl; atl += (t - atl) / kAtl;
+    ut.push({dag: d, ctl, atl, tsb, trimp: t});
+  }
+  return ut;
+}
+function dagTrimpAv(akt, hvilePer, maks){
+  const hv = Object.keys(hvilePer || {}).sort(), ut = {};
+  for (const x of akt || []) {
+    const dag = String(x.dag || "").slice(0, 10); if (!dag) continue;
+    const fra = new Date(Date.parse(dag + "T12:00:00Z") - 28 * 864e5).toISOString().slice(0, 10);
+    const hvile = helseMedian(hv.filter(d => d >= fra && d <= dag).map(d => hvilePer[d])) ?? helseMedian(hv.map(d => hvilePer[d]));
+    const t = trimp((x.varighet_s || 0) / 60, x.puls_snitt, hvile, maks);
+    if (t != null) ut[dag] = (ut[dag] || 0) + t;
+  }
+  return ut;
 }
 /* Egen normal for et tall: snitt ± 1 standardavvik over de 28 dagene før siste verdi (minst 10). */
 function egenNormal(per, dag, vindu = 28){
   const foer = helseDager(new Date(new Date(dag + "T12:00:00Z").getTime() - vindu * 864e5).toISOString().slice(0, 10), new Date(new Date(dag + "T12:00:00Z").getTime() - 864e5).toISOString().slice(0, 10)).map(d => per[d]).filter(x => x != null);
-  if (foer.length < 10) return null;
+  if (foer.length < 14) return null;   // tiltak 1: en normal er moden etter 14 dager, før det «lærer»
   const m = helseSnitt(foer), sd = helseSd(foer);
   return {snitt: m, lav: m - sd, hoy: m + sd, n: foer.length};
+}
+function normalAntall(per, dag, vindu = 28){
+  return Math.min(14, helseDager(new Date(new Date(dag + "T12:00:00Z").getTime() - vindu * 864e5).toISOString().slice(0, 10), new Date(new Date(dag + "T12:00:00Z").getTime() - 864e5).toISOString().slice(0, 10)).map(d => per[d]).filter(x => x != null).length);
 }
 /* Rullerende snitt over k dager, bare når minst min verdier finnes. */
 function rullSnitt(per, dager, k = 7, min = 3){ return dager.map((d, i) => { const v = dager.slice(Math.max(0, i - k + 1), i + 1).map(x => per[x]).filter(x => x != null); return v.length >= min ? helseSnitt(v) : null; }); }
@@ -2907,12 +2969,12 @@ function avviksfliser(){
       <span class="norm ${avvik ? "warn" : "muted"}">${esc(tekst)}</span>${per ? spark(per, 30, band) : ""}</button>`;
   // HRV, 7-dagers snitt mot AIS-båndet
   const h = hrvAis(P.hrv, idag).filter(r => r.snitt7 != null).pop();
-  if (h) fliser.push(flis("HRV, 7 dager", Math.round(h.snitt7), " ms", null, h.status && h.status !== "innenfor", h.lav ? `${h.status === "innenfor" ? "innenfor" : h.status} normalen ${Math.round(h.lav)}–${Math.round(h.hoy)}` : "for lite data til normalbånd", P.hrv, h.lav ? [h.lav, h.hoy] : null, "helse"));
+  if (h) fliser.push(flis("HRV, 7 dager", Math.round(h.snitt7), " ms", null, h.status && h.status !== "innenfor", h.lav ? `${h.status === "innenfor" ? "innenfor" : h.status} normalen ${Math.round(h.lav)}–${Math.round(h.hoy)}` : `lærer (${Math.min(14, h.nBase || 0)}/14 dager)`, P.hrv, h.lav ? [h.lav, h.hoy] : null, "helse"));
   for (const [navn, per, enhet, des, go] of [["Hvilepuls", P.hvile, " bpm", 0, "helse"], ["Søvn i natt", P.sovn, " t", 1, "helse"]]) {
     const d = siste(per); if (!d || helseDager(d, idag).length > 4) continue;   // eldre enn tre dager: ingen flis
     const n = egenNormal(per, d);
     const v = per[d], ute = n && (v < n.lav || v > n.hoy);
-    fliser.push(flis(navn, nTall(v, des), enhet, n, ute, n ? (ute ? (v > n.hoy ? "over" : "under") + " normalen " : "normalen ") + nTall(n.lav, des) + "–" + nTall(n.hoy, des) + (d !== idag ? " · " + kortDato(d) : "") : "for lite data til normal", per, n ? [n.lav, n.hoy] : null, go));
+    fliser.push(flis(navn, nTall(v, des), enhet, n, ute, n ? (ute ? (v > n.hoy ? "over" : "under") + " normalen " : "normalen ") + nTall(n.lav, des) + "–" + nTall(n.hoy, des) + (d !== idag ? " · " + kortDato(d) : "") : `lærer (${normalAntall(per, d)}/14 dager)`, per, n ? [n.lav, n.hoy] : null, go));
   }
   // Skritt: 7-dagers snitt mot kohortreferansen 8 000 til 10 000 for personer under 60 år (Paluch 2022)
   const sd = Object.keys(P.steg).sort().slice(-7).map(d => P.steg[d]);
@@ -2936,11 +2998,12 @@ function langeTrender(){
   const graf = (tittel, linjer, o) => `<b style="font-size:14px">${tittel}</b>${linjeGraf(dager, linjer, {fra, ...o})}`;
   return `<div class="panel stack"><div class="spread"><h2>Lange trender</h2>${periodeValg("trend", valg, "90d")}</div>
     ${graf("HRV, 7-dagers snitt mot normalbåndet", [{v: dager.map(d => aisPer[d]?.snitt7 ?? null), farge: "var(--accent)", navn: "7 d snitt (ms)"}, {v: dager.map(d => aisPer[d]?.lav ?? null), farge: "var(--muted)", navn: "normalbånd", bredde: 1}, {v: dager.map(d => aisPer[d]?.hoy ?? null), farge: "var(--muted)", navn: "", bredde: 1}], {tittel: "HRV mot normalbånd"})}
+    ${ais.some(r => r.cv7 != null) ? graf("HRV-variasjon (CV av lnRMSSD, 7 dager) mot egen normal", [{v: dager.map(d => aisPer[d]?.cv7 ?? null), farge: "var(--accent)", navn: "CV 7 d (%)"}, {v: dager.map(d => aisPer[d]?.cvNormal ?? null), farge: "var(--muted)", navn: "normal (60 d)", bredde: 1}], {des: 1, tittel: "HRV-variasjon"}) : ""}
     ${graf("Hvilepuls, 7-dagers snitt", [{v: rullSnitt(P.hvile, dager), farge: "var(--accent)", navn: "bpm"}], {tittel: "Hvilepuls"})}
     ${graf("Søvn, 7-dagers snitt (timer)", [{v: rullSnitt(P.sovn, dager), farge: "#2f6fdb", navn: "timer"}], {niv: [7], des: 1, tittel: "Søvn"})}
     ${graf("Skritt, 7-dagers snitt", [{v: rullSnitt(P.steg, dager), farge: "#1f8a4c", navn: "skritt"}], {niv: [8000, 10000], tittel: "Skritt"})}
     ${sporter.length ? `<b style="font-size:14px">VO2max per sport</b><div class="row" style="gap:12px;flex-wrap:wrap">${sporter.map(sp => { const v = vo2.filter(x => x.sport === sp).slice(-5).map(x => x.vo2max).sort((a, b) => a - b); return `<span class="mac n">${esc(garminNb(sp))}: <b>${nTall(v[Math.floor(v.length / 2)], 1)}</b> <small>median siste ${v.length}</small></span>`; }).join("")}</div>` : ""}
-    <p class="muted" style="font-size:12px;margin:0">HRV etter Australian Institute of Sport: lnRMSSD, 7-dagers snitt mot 60-dagers normal ± 0,5 standardavvik. Garmin oppgir ikke målevinduet, så tallene kan bare sammenlignes med seg selv. Skrittreferansen 8 000 til 10 000 er en sammenheng i kohortstudier med hoftemålere, ikke et mål for deg.</p></div>`;
+    <p class="muted" style="font-size:12px;margin:0">HRV etter Australian Institute of Sport: lnRMSSD, 7-dagers snitt mot 60-dagers normal ± 0,5 standardavvik, minst 3 målinger per 7 dager og 14 dager før normalen regnes. CV er variasjonen mellom nettene de siste 7 dagene. Stigende CV samtidig med fallende HRV er mønsteret som regnes som et faresignal (Plews). Garmin oppgir ikke målevinduet, så tallene kan bare sammenlignes med seg selv. Skrittreferansen 8 000 til 10 000 er en sammenheng i kohortstudier med hoftemålere, ikke et mål for deg.</p></div>`;
 }
 
 /* ---------- Hurtiglogg: «+» åpner de vanligste registreringene ---------- */
@@ -3013,7 +3076,19 @@ function belastningPanel(){
   return `<div class="panel stack"><div class="spread"><h2>Treningsbelastning per uke</h2><span class="muted" style="font-size:12px">TRIMP</span></div>
     <div style="display:flex;gap:3px;align-items:flex-end;height:110px">${stolper}</div>
     <p style="margin:0;font-size:14px">Forrige hele uke: <b class="tnum">${uker[n - 2].trimp}</b>${forh != null ? ` · ${nTall(forh, 2)} ganger snittet av de fire ukene før` : ""}. Denne uka så langt: <b class="tnum">${denne.trimp}</b>.</p>
-    <p class="muted" style="font-size:12px;margin:0">Banister-TRIMP fra snittpuls og varighet, makspuls ${maks} fra Garmin og hvilepuls som median siste 28 dager.${utenPuls ? " " + utenPuls + " økter uten puls er ikke med." : ""} Svakt lys stolpe er uka som pågår.</p></div>`;
+    <p class="muted" style="font-size:12px;margin:0">Banister-TRIMP fra snittpuls og varighet, makspuls ${maks} fra Garmin og hvilepuls som median siste 28 dager.${utenPuls ? " " + utenPuls + " økter uten puls er ikke med." : ""} Svakt lys stolpe er uka som pågår.</p></div>${formPanel(maks, P)}`;
+}
+/* Tiltak 10: Banister-form. CTL (42 d) og ATL (7 d) fra daglig TRIMP, form er CTL − ATL. Vises som form, ikke prognose. */
+function formPanel(maks, P){
+  const dt = dagTrimpAv(NY.akt || [], P.hvile, maks), dager = Object.keys(dt).sort(); if (!dager.length) return "";
+  const idag = osloDate(), fra = new Date(Date.parse(dager[0] + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const b = banister(dt, fra, idag), s = b[b.length - 1], n = b.length;
+  if (n < 42) return `<div class="panel stack"><h2>Form (CTL, ATL og TSB)</h2><p class="muted" style="margin:0">Lærer (${n}/42 dager). CTL er et 42-dagers snitt, så tallene er ikke meningsfulle før det har gått 42 dager med økter i dataene.</p></div>`;
+  const vis = b.slice(-90), dg = vis.map(x => x.dag);
+  return `<div class="panel stack"><div class="spread"><h2>Form (CTL, ATL og TSB)</h2><span class="muted" style="font-size:12px">${kildeLinje(["aktivitet"])}</span></div>
+    <div class="tiles"><div class="tile static"><span class="big tnum">${nTall(s.ctl, 0)}</span><span class="lab">CTL, form over tid (42 d)</span></div><div class="tile static"><span class="big tnum">${nTall(s.atl, 0)}</span><span class="lab">ATL, siste ukes belastning (7 d)</span></div><div class="tile static"><span class="big tnum">${sgn(Math.round(s.tsb))}</span><span class="lab">TSB, form i dag</span></div></div>
+    ${linjeGraf(dg, [{v: vis.map(x => x.ctl), farge: "var(--accent)", navn: "CTL"}, {v: vis.map(x => x.atl), farge: "#2f6fdb", navn: "ATL"}, {v: vis.map(x => x.tsb), farge: "var(--muted)", navn: "TSB", bredde: 1}], {tittel: "CTL, ATL og TSB siste 90 dager", niv: [0]})}
+    <p class="muted" style="font-size:12px;margin:0">Banister-modellen med de vanlige konstantene 42 og 7 dager, ikke tilpasset deg. Dager uten økt teller som 0. Styrkeøkter gir lav TRIMP. Negativ TSB betyr at siste uke har vært tyngre enn snittet, positiv at du er uthvilt. Ingen skadeprognose.</p></div>`;
 }
 
 /* Helse, Styrke: egen logg, estimert 1RM per øvelse */
@@ -3256,35 +3331,48 @@ function taRad(r){
         Avstand til SMA 36 ${esc(sgn(t.dist36, " %"))}${t.dist36_persentil != null ? " (høyere enn " + t.dist36_persentil + " % av egen historikk)" : ""}${t.dist_ema55 != null ? ", til EMA 55 " + esc(sgn(t.dist_ema55, " %")) : ""}.${sky ? " " + esc(sky.charAt(0).toUpperCase() + sky.slice(1)) + "." : ""}${t.lavrisiko ? " Lavere risiko inngang: ikke strukket, og nettopp ute av en konsolidering." : t.utbrudd ? " Utbrudd fra konsolidering, men strukket." : ""}${tf === "maaned" && r.dist_3aar != null ? ` Avstand til 3-årssnittet ${esc(sgn(r.dist_3aar, " %"))}.` : ""}${t.sky == null ? " For kort historikk til Ichimoku på denne tidsrammen (trenger 78 stolper)." : ""}${t.macd_indeks == null ? " For kort historikk til Indexed MACD (trenger 132 stolper)." : ""}</p>
     </div>` : ""}</div>`;
 }
-function taPortefolje(doc){
-  const pf = doc.portefolje || []; if (!pf.length) return "";
-  const rad = x => x.dag ? taRad({...x, plass: x.maalvekt != null ? nTall(x.maalvekt, 0) + " %" : ""}) :
-    `<div class="panel" style="display:flex;gap:10px;align-items:center"><span class="tnum muted" style="min-width:22px">${x.maalvekt != null ? esc(nTall(x.maalvekt, 0)) + " %" : ""}</span><span style="flex:1"><b>${esc(x.navn || "")}</b><span class="muted" style="font-size:12px;display:block">${esc(x.merknad || "")}</span></span></div>`;
-  return `<details class="sek" open data-sek="ta-portefolje"><summary><b>Høyrisikoporteføljen</b> <span class="muted" style="font-size:13px">målvekt til venstre${doc.forrige_uke_dato ? ", endring mot " + esc(kortDato(doc.forrige_uke_dato)) : ""}</span></summary><div class="stack" style="margin-top:8px">${pf.map(rad).join("")}</div></details>`;
-}
 function taTestPanel(){
   const t = NY.taTest; if (!t || !(t.resultat || []).length) return "";
   const c = x => x == null ? "–" : nTall(x, 2), rad = r => `<tr${r.vekter && r.vekter[0] === .5 && r.vekter[1] === .3 ? ' style="font-weight:600"' : ""}><td>${esc(r.vekting)}</td>${[20, 60].map(h => { const x = r["h" + h]; return x ? `<td class="tnum">${c(x.ic)}</td><td class="tnum">${x.t == null ? "–" : nTall(x.t, 1)}</td><td class="tnum">${esc(sgn(x.spredning_pp, " pp"))}</td><td class="tnum">${x.treff} %</td>` : "<td colspan=4>–</td>"; }).join("")}</tr>`;
   return `<details class="panel"><summary style="cursor:pointer"><b>Holder poengene?</b> <span class="muted" style="font-size:13px">${esc(t.konklusjon?.i_bruk || "")}, etterprøvd ${esc(kortDato(t.date))}</span></summary>
     <p style="font-size:14px">${esc(t.konklusjon?.tekst || "")}</p>
     <div class="tblwrap"><table class="tbl"><thead><tr><th rowspan="2">Vekting</th><th colspan="4">20 dager</th><th colspan="4">60 dager</th></tr><tr><th>IC</th><th>t</th><th>topp mot bunn</th><th>treff</th><th>IC</th><th>t</th><th>topp mot bunn</th><th>treff</th></tr></thead><tbody>${t.resultat.map(rad).join("")}</tbody></table></div>
-    <p class="muted" style="font-size:12px">${esc("IC er rangkorrelasjonen mellom poeng og avkastningen etterpå, på tvers av instrumentene samme dag. 0 er ingen sammenheng. t over 2 regnes som tydelig (bare dager som ikke overlapper). Topp mot bunn er øverste tredjedel minus nederste, i prosentpoeng. " + (t.periode ? "Periode " + kortDato(t.periode.fra) + t.periode.fra.slice(0, 4) + " til " + kortDato(t.periode.til) + t.periode.til.slice(0, 4) + ", " + t.instrumenter + " instrumenter. " : "") + "Uten kurtasje. Lite utvalg, så tallene er usikre.")}</p></details>`;
+    <p class="muted" style="font-size:12px">${esc("IC er rangkorrelasjonen mellom poeng og avkastningen etterpå, på tvers av instrumentene samme dag. 0 er ingen sammenheng. t over 3 regnes som tydelig (bare dager som ikke overlapper), fordi mange varianter er prøvd. " + (t.forsok ? "Varianter testet i alt: " + t.forsok.varianter_totalt + ". " : "") + " Topp mot bunn er øverste tredjedel minus nederste, i prosentpoeng. " + (t.periode ? "Periode " + kortDato(t.periode.fra) + t.periode.fra.slice(0, 4) + " til " + kortDato(t.periode.til) + t.periode.til.slice(0, 4) + ", " + t.instrumenter + " instrumenter. " : "") + "Uten kurtasje. Lite utvalg, så tallene er usikre.")}</p></details>`;
+}
+/* Tiltak 6: rettferdig trendtest (tools/trend_test.py). Tidsserie-momentum per instrument, ikke rangering. */
+function trendPanel(){
+  const t = NY.trendTest; if (!t || !(t.panel || []).length) return "";
+  const SN = {fortegn12: "Fortegn 12 mnd", sma10: "Over 10-mnd snitt"}, h = x => x ? `<td class="tnum">${nTall(x.cagr_pst, 1)} %</td><td class="tnum">${nTall(x.maks_fall_pst, 1)} %</td><td class="tnum">${x.calmar == null ? "–" : nTall(x.calmar, 2)}</td><td class="tnum">${nTall(x.verste_5pst_mnd_pst, 1)} %</td>` : "<td colspan=4>–</td>";
+  const p = t.portefolje || {};
+  return `<details class="panel"><summary style="cursor:pointer"><b>Trendtest per instrument</b> <span class="muted" style="font-size:13px">${t.konklusjon?.funn ? t.konklusjon.funn + " funn" : "ingen funn"} over t 3, ${esc(kortDato(t.date))}</span></summary>
+    <p style="font-size:14px">${esc(t.konklusjon?.tekst || "")}</p>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Signal</th><th>Horisont</th><th>Helning</th><th>t</th><th>Obs.</th></tr></thead><tbody>${t.panel.map(r => `<tr${r.funn ? ' style="font-weight:600"' : ""}><td>${esc(SN[r.signal] || r.signal)}</td><td class="tnum">${r.horisont_mnd} mnd</td><td class="tnum">${nTall(r.b, 3)}</td><td class="tnum">${r.t == null ? "–" : nTall(r.t, 1)}</td><td class="tnum">${r.n}</td></tr>`).join("")}</tbody></table></div>
+    <b style="font-size:14px">Likevekt av instrumentene, månedlig</b>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th></th><th>Årlig</th><th>Største fall</th><th>Calmar</th><th>Verste 5 % mnd</th></tr></thead><tbody>
+      <tr><td>Hold alltid</td>${h(p.hold)}</tr><tr><td>Over 10-mnd snitt, ellers kontanter</td>${h(p.trend)}</tr><tr><td>Samme, volatilitet skalert ned</td>${h(p.trend_volskalert)}</tr></tbody></table></div>
+    <p class="muted" style="font-size:12px">${esc("Tidsserie-momentum: hvert instrument mot sin egen historikk, ikke mot de andre. Utfallet er avkastningen etterpå delt på volatiliteten før. t er klynget på tid og korrigert for overlappende perioder (Driscoll-Kraay). Kravet er t over 3 fordi mange varianter er prøvd. Eksponeringen er 0 eller 100 %, aldri mer. " + (t.periode?.fra ? "Periode " + t.periode.fra + " til " + t.periode.til + ", " + t.instrumenter + " instrumenter. " : "") + "Utvalget er det du følger i dag, så det har overlevelsesskjevhet. Uten kurtasje og skatt. En test, ikke et signal.")}</p></details>`;
 }
 function vTA(){
   const doc = NY.ta;
   if (!doc) return `<div class="empty"><b>Ingen TA ennå.</b><br>Kursene hentes og regnes ut i hentingen hver morgen.</div>`;
-  const rader = (doc.items || []).slice().sort((a, b) => taTot(b) - taTot(a) || (b.poeng - a.poeng)), alder = doc.date ? daysSince(doc.date) : 0;
-  rader.forEach((r, i) => { r.plass = i + 1; });
+  // Tiltak 3 (06.12.2026): poengene viste ingen sammenheng med avkastningen etterpå (IC rundt 0), så standard er
+  // tilstand, ikke rangering: gruppert etter TNS på dagsgraf (long, ute, short), alfabetisk innenfor. Poeng er et valg.
+  const etterPoeng = S.taSort === "poeng", TNS_REKKE = {long: 0, ute: 1, short: 2};
+  const rader = (doc.items || []).slice().sort(etterPoeng ? (a, b) => taTot(b) - taTot(a) || (b.poeng - a.poeng)
+    : (a, b) => (TNS_REKKE[a.dag?.tns] ?? 3) - (TNS_REKKE[b.dag?.tns] ?? 3) || String(a.navn).localeCompare(String(b.navn), "nb")), alder = doc.date ? daysSince(doc.date) : 0;
+  rader.forEach((r, i) => { r.plass = etterPoeng ? i + 1 : ""; });
   const samlet = rader.some(r => r.total != null), long = rader.filter(r => r.dag.tns === "long").length;
   return `<div class="stack">
-    <div class="spread"><div class="eyebrow">Northstar · ${esc(kortDato(doc.date))}${alder > 0 ? ` · ${alder} d gammel` : ""}</div><span class="muted" style="font-size:12px">${samlet ? "dag 50 %, uke 30 %, måned 20 %" : "bare dagsgraf"} · beste øverst</span></div>
+    <div class="spread"><div class="eyebrow">Northstar · ${esc(kortDato(doc.date))}${alder > 0 ? ` · ${alder} d gammel` : ""}</div><span class="muted" style="font-size:12px">${kildeLinje(["ta"])}</span></div>
+    <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:13px">Rekkefølge:</span><button class="chip ${etterPoeng ? "" : "on"}" data-tasort="tilstand" aria-pressed="${!etterPoeng}">Tilstand</button><button class="chip ${etterPoeng ? "on" : ""}" data-tasort="poeng" aria-pressed="${etterPoeng}">Poeng${samlet ? " (dag 50, uke 30, måned 20)" : ""}</button></div>
+    <p class="muted" style="font-size:12px;margin:0">Beskrivelse, ikke rangering. Poengene har ikke vist sammenheng med avkastningen de neste 20 og 60 dagene (se «Holder poengene?»), så de sier hvor kursen står, ikke hva den gjør.</p>
     <div class="tiles"><div class="tile"><span class="big tnum">${long}<span class="muted">/${rader.length}</span></span><span class="lab">TNS long på dag</span></div>
       <div class="tile"><span class="big tnum">${rader.filter(r => r.dag.sky === "over").length}</span><span class="lab">over skyen på dag</span></div>
       <div class="tile"><span class="big tnum">${rader.filter(r => r.dag.lavrisiko).length}</span><span class="lab">lavere risiko inngang</span></div>
       <div class="tile"><span class="big tnum">${rader.filter(r => r.dag.strukket).length}</span><span class="lab">strukket fra SMA 36</span></div></div>
-    ${taPortefolje(doc)}
-    <details class="sek" open data-sek="ta-alle"><summary><b>Alle du følger</b> <span class="muted" style="font-size:13px">${rader.length} rangert</span></summary><div class="stack" style="margin-top:8px">${rader.map(taRad).join("")}</div></details>
+    <details class="sek" open data-sek="ta-alle"><summary><b>Alle du følger</b> <span class="muted" style="font-size:13px">${rader.length} instrumenter${etterPoeng ? ", etter poeng" : ", long øverst, så ute og short"}</span></summary><div class="stack" style="margin-top:8px">${rader.map(taRad).join("")}</div></details>
     ${taTestPanel()}
+    ${trendPanel()}
     ${(doc.feil || []).length ? `<p class="muted" style="font-size:13px">Mangler: ${esc(doc.feil.map(f => f.navn + " (" + f.feil + ")").join("; "))}</p>` : ""}
     <details class="panel"><summary style="cursor:pointer"><b>Slik regnes poengene</b></summary>
       <p style="font-size:14px">${esc("Hver tidsramme får poeng fra −6,5 til +6,5: TNS long +2, short −2. Kurs over SMA 36 +1, under −1. SMA 12 over SMA 36 +1, under −1. Over skyen +1, under −1. Skyen framover grønn +0,5, rød −0,5. Indexed MACD over 50 +0,5, under −0,5. Sterkere enn S&P 500 og enn gull (ratio over sitt SMA 36) +0,25 hver, svakere −0,25 hver.")}</p>
@@ -3304,6 +3392,146 @@ function ukesbrevKort(){
   return `<details class="panel"><summary style="cursor:pointer"><b>Uka oppsummert</b> <span class="muted" style="font-size:13px">${esc(String(u.uke || "").replace("-W", ", uke "))}</span></summary>
     <ul style="margin:8px 0 0;padding-left:18px">${u.ukesbrev.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>`;
 }
+/* ---------- runde 4 (06.12.2026): tiltak 1, 8, 11, 12, 13 og 15 ---------- */
+/* Tiltak 1: kilde og alder på kortene, fra data/system/friskhet.json. Gammel kilde gir grå tekst og «gammel». */
+function kildeAlder(x){ const a = x.alder_dager; return a == null ? "ingen data" : a === 0 ? "i dag" : a === 1 ? "i går" : a + " d siden"; }
+function kildeLinje(ids){
+  const fr = NY.friskhet?.kilder || [], k = ids.map(i => fr.find(x => x.id === i)).filter(Boolean);
+  if (!k.length) return "";
+  const gml = k.some(x => x.status === "gammel" || x.status === "mangler");
+  return `<span class="kilde${gml ? " gml" : ""}" title="${esc(k.map(x => x.navn + ": siste data " + (x.sist_dato || "ingen") + ", forventet minst hver " + x.maks_alder + ". dag").join(" · "))}">${k.map(x => esc(x.navn) + " · " + kildeAlder(x)).join(" · ")}${gml ? " · gammel" : ""}</span>`;
+}
+const kildeGammel = ids => (NY.friskhet?.kilder || []).some(x => ids.includes(x.id) && (x.status === "gammel" || x.status === "mangler"));
+
+/* Tiltak 8: evidensmerke regnet i kode. Studietype står allerede på kortet. Her kommer utvalgsstørrelse
+   («n ukjent» når den ikke fant noe i sammendraget), preprint og tilbaketrekning (tools/tilbaketrekk.py). */
+const TILBAKE_TXT = {trukket: ["warn", "Trukket tilbake"], bekymring: ["warn", "Uttrykt bekymring"], rettet: ["", "Rettet"], preprint: ["", "Preprint, ikke fagfellevurdert"]};
+function evidensMerke(s){
+  const f = s.pmid ? NY.tilbake?.flagg?.[String(s.pmid)] : null, pn = participants(s), t = f && TILBAKE_TXT[f.status];
+  return (t ? `<span class="pill ${t[0]}" title="Kilde: ${esc(f.kilde)}">${t[1]}</span>` : "") + (!pn && s.pmid ? `<span class="badge" title="Fant ikke antall deltakere i sammendraget">n ukjent</span>` : "");
+}
+
+/* Tiltak 12: selskapshendelser (tools/selskap.py). */
+function selskapPanel(){
+  const d = NY.selskap; if (!d || !(d.selskaper || []).length) return "";
+  const rader = d.selskaper.slice().sort((a, b) => (b.flagg || []).length - (a.flagg || []).length || String(a.navn).localeCompare(String(b.navn), "nb"));
+  const nFlagg = rader.filter(x => (x.flagg || []).length).length;
+  const rad = x => { const u = x.utvanning, r = x.rullebane, sh = x.short, it = x.innside_telling || {};
+    const deler = [u ? `aksjer ${sgn(u.pst, " %")} på 12 mnd` : "aksjeantall ukjent", r ? (r.brenner ? `kontanter til ${nTall(r.kvartaler, 1)} kvartaler` : "positiv kontantstrøm") : "",
+      sh ? `short ${nTall(sh.pct, 2)} %${sh.endring ? " (" + sgn(sh.endring, " pp") + ")" : ""}` : "",
+      (it.rutine || it.opportunistisk || it.uklassifisert) ? `innsidehandler 12 mnd: ${it.opportunistisk || 0} opportunistiske, ${it.rutine || 0} rutine, ${it.uklassifisert || 0} uklassifisert` : ""].filter(Boolean);
+    return `<div class="lrow"><div class="lco"><b>${esc(x.navn)}</b><span class="muted" style="font-size:12px">${esc(x.ticker)}</span></div><div class="lt"><span style="font-size:13px">${esc(deler.join(" · "))}</span>${(x.flagg || []).length ? `<span class="row" style="gap:4px;flex-wrap:wrap;margin-top:3px">${x.flagg.map(f => `<span class="pill warn">${esc(f)}</span>`).join("")}</span>` : ""}</div></div>`; };
+  return `<details class="panel${kildeGammel(["selskap"]) ? " foreldet" : ""}" ${nFlagg ? "open" : ""}><summary style="cursor:pointer"><b>Selskapshendelser</b> <span class="muted" style="font-size:13px">${nFlagg} med flagg</span> ${kildeLinje(["selskap"])}</summary>
+    <div class="notes">${rader.map(rad).join("")}</div>
+    <p class="muted" style="font-size:12px">${esc("Utvanning er endringen i antall aksjer siste 12 måneder, flagget fra 10 %. Rullebane er kontanter delt på snittforbruket de to siste kvartalene, flagget under 4 kvartaler. Innsidehandler (Form 4 via Yahoo, mest amerikanske selskaper) er rutine hvis samme person handlet i samme måned de tre foregående årene, og opportunistisk hvis personen har handlet hvert av årene uten det mønsteret. Short fra Finanstilsynet. Fond og råvarer er ikke med. Beskrivelse, ikke råd.")}</p></details>`;
+}
+
+/* Tiltak 15: «I morgen»: billigste sammenhengende tre timer for strøm i NO2 og tre tall fra kalenderen.
+   Fra kalenderen vises bare avledede tall, ingen titler. Tåler både 24 og 96 priser per døgn. */
+function billigsteVindu(priser, timer = 3){
+  const p = (priser || []).filter(x => typeof x.p === "number" && /^\d{2}:\d{2}$/.test(x.t || "")); if (p.length < 20) return null;
+  const n = Math.max(1, Math.round(p.length / 24 * timer)); let best = null;
+  for (let i = 0; i + n <= p.length; i++) { const sn = p.slice(i, i + n).reduce((a, x) => a + x.p, 0) / n; if (!best || sn < best.snitt) best = {i, snitt: sn}; }
+  const [h, m] = p[best.i].t.split(":").map(Number);
+  return {fra: p[best.i].t, til: String(h + timer).padStart(2, "0") + ":" + String(m).padStart(2, "0"), snitt: best.snitt, dagSnitt: p.reduce((a, x) => a + x.p, 0) / p.length};
+}
+function kalenderDag(avtaler, fra = 480, til = 1020){
+  const min = s => Number(String(s).slice(0, 2)) * 60 + Number(String(s).slice(3, 5));
+  const t = (avtaler || []).filter(a => !a.heldag && /^\d{2}:\d{2}/.test(a.start || "") && /^\d{2}:\d{2}/.test(a.slutt || ""));
+  const iv = t.map(a => [Math.max(fra, min(a.start)), Math.min(til, min(a.slutt))]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+  let fri = 0, cur = fra, motetid = 0, s0 = null, e0 = null;
+  for (const [a, b] of iv) { if (a > cur) fri = Math.max(fri, a - cur); cur = Math.max(cur, b);
+    if (s0 == null) { s0 = a; e0 = b; } else if (a <= e0) e0 = Math.max(e0, b); else { motetid += e0 - s0; s0 = a; e0 = b; } }
+  if (s0 != null) motetid += e0 - s0;
+  fri = Math.max(fri, til - cur);
+  return {antall: (avtaler || []).length, heldag: (avtaler || []).filter(a => a.heldag).length, forste: t.map(a => String(a.start).slice(0, 5)).sort()[0] || null, lengsteFri: fri, motetid};
+}
+function iMorgenKort(){
+  const imorgen = new Date(Date.parse(osloDate() + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
+  const st = (NY.strom || []).find(x => x.date === imorgen), v = st ? billigsteVindu(st.priser) : null;
+  const k = S.kal && (S.kal.avtaler || []).some(a => a.dag === imorgen || a.dag > imorgen) ? kalenderDag((S.kal.avtaler || []).filter(a => a.dag === imorgen)) : S.kal ? kalenderDag([]) : null;
+  if (!v && !k) return "";
+  const t = m => Math.floor(m / 60) + " t" + (m % 60 ? " " + (m % 60) + " min" : "");
+  return `<div class="panel stack"><div class="spread"><div class="eyebrow">I morgen</div><span class="muted" style="font-size:12px">${esc(kortDato(imorgen))}</span></div>
+    ${v ? `<div style="font-size:15px">Billigste strøm i tre timer: <b class="tnum">${esc(v.fra)}–${esc(v.til)}</b>, snitt ${nTall(v.snitt, 2)} kr/kWh mot ${nTall(v.dagSnitt, 2)} for døgnet.</div>` : `<div class="muted" style="font-size:13px">Strømprisene for i morgen kommer etter kl. 13.</div>`}
+    ${k ? `<div style="font-size:15px">${k.antall ? `${k.antall - k.heldag} avtaler${k.heldag ? " og " + k.heldag + " heldags" : ""}, første ${k.forste ? "kl. " + esc(k.forste) : "uten klokkeslett"}, møtetid ${t(k.motetid)}, lengste frie blokk mellom 8 og 17: <b>${t(k.lengsteFri)}</b>.` : "Ingen avtaler i kalenderen."}</div>` : ""}
+    <div class="muted" style="font-size:12px">${v ? "Spotpris NO2 uten mva og nettleie (hvakosterstrommen.no). " : ""}${k ? "Fra kalenderen vises bare antall og tider, ikke titler." : ""}</div></div>`;
+}
+
+/* Tiltak 11: hvis-så-planer i Retning og «X av 14 dager» i stedet for rekker. */
+const UKEDAGER = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
+function dagensPlan(linjer, dag){
+  const l = (linjer || []).map(x => String(x).trim()).filter(Boolean); if (!l.length) return null;
+  const ud = UKEDAGER[new Date(dag + "T12:00:00Z").getUTCDay()];
+  const med = l.filter(x => x.toLowerCase().startsWith(ud + ":")).map(x => x.slice(ud.length + 1).trim());
+  if (med.length) return med[0];
+  const uten = l.filter(x => !UKEDAGER.some(u => x.toLowerCase().startsWith(u + ":"))); if (!uten.length) return null;
+  return uten[dayNum(dag) % uten.length];
+}
+function avSiste14(dager, til = osloDate()){
+  const s = new Set(dager || []); let n = 0;
+  for (let i = 0; i < 14; i++) if (s.has(new Date(Date.parse(til + "T12:00:00Z") - i * 864e5).toISOString().slice(0, 10))) n++;
+  return n;
+}
+
+/* Tiltak 13: ukesgjennomgang som stepper med fast lengde og en tydelig ferdig-tilstand.
+   Svaret lagres som ny fil per uke (gjennomgang/<uke>, eller <uke>-2 osv.). Ingenting overskrives. */
+const GJ_STEG = ["Avvik denne uka", "Åpne saker", "Porteføljen", "Uka oppsummert", "Intensjoner"];
+function gjUkeAvvik(idag = osloDate()){
+  const fra = new Date(Date.parse(idag + "T12:00:00Z") - 6 * 864e5).toISOString().slice(0, 10), nylig = new Date(Date.parse(idag + "T12:00:00Z") - 2 * 864e5).toISOString().slice(0, 10);
+  const v = (NY.varsel || []).filter(x => String(x.dag || x.oppdaget || "").slice(0, 10) >= fra);
+  return v.map(x => ({tittel: x.tittel, tekst: x.tekst, dag: String(x.dag || x.oppdaget).slice(0, 10), type: x.hendelsestype,
+    aktiv: (NY.varsel || []).some(y => y.hendelsestype === x.hendelsestype && String(y.dag || y.oppdaget || "").slice(0, 10) >= nylig)}));
+}
+function vGjennomgang(){
+  const uke = isoWeek(osloDate()).key, gjort = (NY.gjennomgang || []).filter(x => x.uke === uke).sort((a, b) => String(b.opprettet).localeCompare(String(a.opprettet)));
+  if (!S.db) return `<div class="empty"><b>Lagring er ikke tilgjengelig i denne visningen.</b></div>`;
+  if (gjort.length && !S.gj?.paaNytt) { const g = gjort[0];
+    return `<div class="panel stack"><div class="spread"><h2>Ukesgjennomgang</h2><span class="pill ok">Ferdig for ${esc(uke.replace("-W", ", uke "))}</span></div>
+      ${(g.intensjoner || []).length ? `<b style="font-size:14px">Intensjoner</b><ol style="margin:0;padding-left:20px">${g.intensjoner.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="muted" style="margin:0">Ingen intensjoner skrevet.</p>`}
+      <p class="muted" style="font-size:13px;margin:0">Porteføljen: ${esc(g.portefolje || "ingen endring")}${g.notat ? ". " + esc(g.notat) : ""}. Lagret ${esc(kortDato(g.dag))}.</p>
+      <div><button class="btn small ghost" data-gj="paanytt">Gjør den på nytt (lagres som ny versjon)</button></div></div>`; }
+  const g = S.gj = S.gj || {steg: 0, portefolje: "ingen endring", notat: "", int: ["", "", ""]};
+  const steg = Math.max(0, Math.min(GJ_STEG.length - 1, g.steg || 0));
+  let kropp = "";
+  if (steg === 0) { const a = gjUkeAvvik(), t = treSignaler(helsePer(), osloDate());
+    kropp = `${t.tekst ? `<p style="margin:0;font-size:15px">Helse i dag: ${esc(t.tekst)}.</p>` : ""}
+      ${a.length ? `<div class="notes">${a.map(x => `<div class="lrow"><div class="lco"><b>${esc(x.tittel)}</b><span class="muted" style="font-size:12px">${esc(kortDato(x.dag))}${x.tekst ? " · " + esc(x.tekst) : ""}</span></div><div class="lt"><span class="pill ${x.aktiv ? "warn" : "ok"}">${x.aktiv ? "fortsatt aktiv" : "over"}</span></div></div>`).join("")}</div>` : `<p class="muted" style="margin:0">Ingen avvik meldt de siste sju dagene.</p>`}`; }
+  if (steg === 1) { const r = tilRevisjon(), f = (NY.frist || []).filter(x => !fristFerdig(x.id) && fristDager(x) <= 14);
+    kropp = `<b style="font-size:14px">Beslutninger til revisjon: ${r.length}</b>${r.length ? `<ul style="margin:0;padding-left:18px">${r.map(b => `<li>${esc(b.tittel)} <span class="muted">(${esc(kortDato(b.revideres))})</span></li>`).join("")}</ul>` : ""}
+      <b style="font-size:14px">Frister de neste 14 dagene: ${f.length}</b>${f.length ? `<div class="notes">${f.map(fristRad).join("")}</div>` : ""}
+      <p class="muted" style="font-size:12px;margin:0">Revisjonene gjøres fra kortet på I dag eller under Verktøy, Beslutninger.</p>`; }
+  if (steg === 2) { const pf = NY.ta?.portefolje || [];
+    kropp = `${pf.length ? `<div class="notes">${pf.map(x => `<div class="lrow"><div class="lco"><b>${esc(x.navn || x.ticker || "")}</b></div><div class="lt tnum">${x.maalvekt != null ? nTall(x.maalvekt, 0) + " %" : "–"}</div></div>`).join("")}</div>` : `<p class="muted" style="margin:0">Målvektene finnes ikke i dataene ennå.</p>`}
+      <div class="row" style="gap:6px"><button class="chip ${g.portefolje === "ingen endring" ? "on" : ""}" data-gj="pf-ingen" aria-pressed="${g.portefolje === "ingen endring"}">Ingen endring</button><button class="chip ${g.portefolje === "endring" ? "on" : ""}" data-gj="pf-endre" aria-pressed="${g.portefolje === "endring"}">Endring</button></div>
+      ${g.portefolje === "endring" ? `<label class="lbl">Hva endres, og hvorfor<textarea id="gj-notat" class="txt" rows="2" maxlength="400">${esc(g.notat || "")}</textarea></label>` : ""}
+      <p class="muted" style="font-size:12px;margin:0">Ingen endring er standard. Vekter i prosent.</p>`; }
+  if (steg === 3) { const u = NY.aiUke, fersk = u && daysSince(u.date || "2000-01-01") <= 7;
+    kropp = fersk && (u.ukesbrev || []).length ? `<ul style="margin:0;padding-left:18px">${u.ukesbrev.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Ingen AI-oppsummering for denne uka. Den skrives søndag morgen.</p>`; }
+  if (steg === 4) kropp = `<p class="muted" style="margin:0;font-size:13px">Én til tre ting du vil prioritere neste uke.</p>${[0, 1, 2].map(i => `<input id="gj-int${i}" class="txt" maxlength="160" placeholder="Intensjon ${i + 1}${i ? " (valgfritt)" : ""}" value="${esc(g.int[i] || "")}">`).join("")}`;
+  return `<div class="panel stack"><div class="spread"><h2>Ukesgjennomgang</h2><span class="muted tnum" style="font-size:13px">steg ${steg + 1} av ${GJ_STEG.length}</span></div>
+    <div class="gjsteg" role="list">${GJ_STEG.map((n, i) => `<span role="listitem" class="${i < steg ? "ferdig" : i === steg ? "naa" : ""}" ${i === steg ? 'aria-current="step"' : ""}>${esc(n)}</span>`).join("")}</div>
+    <h3 style="margin:0">${esc(GJ_STEG[steg])}</h3>${kropp}
+    <div class="row" style="gap:8px;justify-content:space-between"><button class="btn small" data-gj="tilbake" ${steg === 0 ? "disabled" : ""}>Tilbake</button>${steg < GJ_STEG.length - 1 ? `<button class="btn primary small" data-gj="neste">Neste</button>` : `<button class="btn primary small" data-gj="ferdig">Ferdig</button>`}</div></div>`;
+}
+function gjLesFelt(){ const g = S.gj; if (!g) return; const n = $("#gj-notat"); if (n) g.notat = n.value.trim(); for (let i = 0; i < 3; i++) { const e = $("#gj-int" + i); if (e) g.int[i] = e.value.trim(); } }
+async function gjKlikk(k){
+  gjLesFelt(); const g = S.gj = S.gj || {steg: 0, portefolje: "ingen endring", notat: "", int: ["", "", ""]};
+  if (k === "neste") g.steg = Math.min(GJ_STEG.length - 1, (g.steg || 0) + 1);
+  else if (k === "tilbake") g.steg = Math.max(0, (g.steg || 0) - 1);
+  else if (k === "pf-ingen") { g.portefolje = "ingen endring"; g.notat = ""; }
+  else if (k === "pf-endre") g.portefolje = "endring";
+  else if (k === "paanytt") { S.gj = {steg: 0, portefolje: "ingen endring", notat: "", int: ["", "", ""], paaNytt: true}; }
+  else if (k === "ferdig") {
+    const intensjoner = g.int.filter(Boolean); if (!intensjoner.length) { toast("Skriv minst én intensjon"); return; }
+    const uke = isoWeek(osloDate()).key, har = new Set((NY.gjennomgang || []).map(x => x.id));
+    let id = uke, i = 2; while (har.has(id)) id = uke + "-" + i++;
+    const ok = await lagreDok("gjennomgang/" + id, {uke, dag: osloDate(), date: osloDate(), opprettet: new Date().toISOString(), avvik: gjUkeAvvik().map(x => x.tittel), aapne_revisjoner: tilRevisjon().length,
+      portefolje: g.portefolje, notat: g.notat || "", intensjoner}, "Ukesgjennomgangen er ferdig");
+    if (ok) { NY.gjennomgang = [...(NY.gjennomgang || []), {id, uke, dag: osloDate(), opprettet: new Date().toISOString(), portefolje: g.portefolje, notat: g.notat, intensjoner}]; S.gj = null; }
+  }
+  render();
+}
 /*NYTT-END*/
 function vTools(){
   const faner = [["kokk","Kokk"],["gitar","Gitar"],["beslutning","Beslutninger"],["frister","Frister"],["retning","Retning"],["samling","Samling"]].filter(([k]) => !pausert(k));
@@ -3315,9 +3543,9 @@ function vTools(){
 
 /* ---------- rapport: uke og måned ---------- */
 function vRapport(){
-  const sub = S.rapSub === "maaned" ? "maaned" : "uke";
-  const tabs = `<div class="subtabs">${[["uke","Uke"],["maaned","Måned"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-rapsub="${k}">${l}</button>`).join("")}</div>`;
-  return `<div class="stack">${tabs}${sub === "maaned" ? vMaaned() : vUke()}</div>`;
+  const sub = S.rapSub === "maaned" ? "maaned" : S.rapSub === "gjennomgang" ? "gjennomgang" : "uke";
+  const tabs = `<div class="subtabs">${[["gjennomgang","Ukesgjennomgang"],["uke","Uke"],["maaned","Måned"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-rapsub="${k}">${l}</button>`).join("")}</div>`;
+  return `<div class="stack">${tabs}${sub === "maaned" ? vMaaned() : sub === "gjennomgang" ? vGjennomgang() : vUke()}</div>`;
 }
 /* Månedlig sammendrag. Tallene er regnet av tools/maaned.py fra det som er loggført
    og hentet. Et tall uten data den måneden er utelatt og vises som «–», aldri
@@ -3470,10 +3698,10 @@ function kalCard(){
     ${senere.length ? `<details><summary class="muted" style="font-size:13px;cursor:pointer">Neste to dager · ${senere.length}</summary><div class="notes">${senere.map(a => `<div class="muted" style="font-size:12px;padding-top:8px">${dagNavn(a.dag)}</div>${rad(a)}`).join("")}</div></details>` : ""}</div>`;
 }
 function dagsformCard(){
-  const f = dagsform();
+  const f = dagsform(), tre = treSignaler(helsePer(), osloDate());
   if (!f.tekst && !f.logg) return "";
-  return `<button class="panel" data-go="helse" data-hsub="form" style="width:100%;text-align:left;cursor:pointer;border:1px solid var(--line)">
-    <div class="spread"><div class="eyebrow">Dagsform</div><span class="muted" style="font-size:12px">Helse, Form ›</span></div>${f.tekst ? `<div style="font-size:15px">${esc(f.tekst)}</div>` : ""}${f.logg ? `<div class="muted" style="font-size:13px">${esc(f.logg)}</div>` : ""}</button>`;
+  return `<button class="panel${kildeGammel(["sovn", "form"]) ? " foreldet" : ""}" data-go="helse" data-hsub="form" style="width:100%;text-align:left;cursor:pointer;border:1px solid var(--line)">
+    <div class="spread"><div class="eyebrow">Dagsform</div><span class="muted" style="font-size:12px">${kildeLinje(["sovn", "form"])}</span></div>${tre.modne ? `<div style="font-size:14px"><span class="pill ${tre.ute >= 2 ? "warn" : tre.ute ? "" : "ok"}">${esc(tre.tekst)}</span></div>` : ""}${f.tekst ? `<div style="font-size:15px">${esc(f.tekst)}</div>` : ""}${f.logg ? `<div class="muted" style="font-size:13px">${esc(f.logg)}</div>` : ""}</button>`;
 }
 /* Markedskortet paa I dag: samme bilde og samme ord som Marked, Naa, bare kortere.
    Kortet leser markedsbildet som koden har regnet (tools/markedsbilde.py). Faller tilbake
@@ -3500,7 +3728,7 @@ function marketPulse(){
     ${mbChips(b)}
     <div style="font-size:15px"><b>${esc(b.setning || "")}</b></div>
     <div class="mptall">${tall.map(([l, v, f]) => `<div><span class="big tnum ${f ? "mac " + f : ""}">${v}</span><span class="lab">${esc(l)}</span></div>`).join("")}</div>
-    <div class="muted" style="font-size:12px">Trykk for komponentene, bredden og makrotallene. Beskrivelse, ikke en anbefaling.</div></button>`;
+    <div class="muted" style="font-size:12px">Trykk for komponentene, bredden og makrotallene. Beskrivelse, ikke en anbefaling. ${kildeLinje(["markedsbilde"])}</div></button>`;
 }
 
 /* Soevnregularitet. SRI er det beste maalet vi har paa noe du faktisk kan styre:
@@ -3752,7 +3980,7 @@ function vStudier(){
   const filtered = S.hType || S.hTheme || S.hBig;
   return `
   <div class="panel">
-    <div class="hhead"><span class="pmlogo">PubMed</span><div class="count"><div class="big tnum">${h?.total ?? "–"}</div><div class="muted" style="font-size:13px">nye studier ${esc(h?.window || "siste døgn")}</div></div></div>
+    <div class="hhead"><span class="pmlogo">PubMed</span><div class="count"><div class="big tnum">${h?.total ?? "–"}</div><div class="muted" style="font-size:13px">nye studier ${esc(h?.window || "siste døgn")}</div><div>${kildeLinje(["feed"])}</div></div></div>
     ${tot ? `<div class="segbar" role="img" aria-label="Fordeling på studietype">${order.filter(k => counts[k]).map(k => `<i style="flex:${counts[k]};background:${TYPES[k].c};opacity:${S.hType && S.hType !== k ? .3 : 1}"></i>`).join("")}</div>
     <div class="legend">${order.filter(k => counts[k]).map(k => `<button class="lg ${S.hType === k ? "sel" : ""} ${S.hType && S.hType !== k ? "dim" : ""}" data-htype="${k}" aria-pressed="${S.hType === k}" title="${nType(k)} av dem vises under"><i style="background:${TYPES[k].c}"></i>${TYPES[k].l} <b>${counts[k]}</b></button>`).join("")}</div>` : ""}
     <div class="stack" style="margin-top:18px"><div class="spread"><span class="eyebrow">Dine temaer</span><button class="btn small ghost" id="edthemes">${S.editThemes ? "Ferdig" : "Endre"}</button></div>
@@ -3782,7 +4010,7 @@ function newsCard(n){
 function vFinance(){
   const sub = S.finSub === "trading" ? "pos" : (S.finSub || "ta");
   const tabs = `<div class="subtabs">${[["ta","TA-posisjoner"],["news","Meldinger"],["ma36","36MA-status"],["short","Short"],["pos","Breakout-trading"]].map(([k,l]) => `<button class="btn small ${sub===k?"primary":""}" data-fsub="${k}">${l}</button>`).join("")}</div>`;
-  const body = sub === "ta" ? vTA() : sub === "ma36" ? vMa36() : sub === "short" ? vShort() : sub === "news" ? `<div class="stack">${vFinNews()}${vNasdaq()}</div>` : `<div class="stack">${vTrading()}${posKontekst()}</div>`;
+  const body = sub === "ta" ? vTA() : sub === "ma36" ? vMa36() : sub === "short" ? vShort() : sub === "news" ? `<div class="stack">${selskapPanel()}${vFinNews()}${vNasdaq()}</div>` : `<div class="stack">${vTrading()}${posKontekst()}</div>`;
   return `<div class="stack">${tabs}${body}</div>`;
 }
 function vFinNews(){
@@ -3863,7 +4091,7 @@ function vShort(){
   if (!d) return `<div class="empty"><b>Ingen shortdata ennå.</b><br>Hentes fra Finanstilsynets register hver virkedag etter 15:30.</div>`;
   const mine = d.mine || [], opp = d.opp || [], ned = d.ned || [];
   return `<div class="stack">
-    <div class="panel stack"><div class="spread"><h2>Dine selskaper</h2><span class="muted tnum" style="font-size:13px">register ${esc(d.date)}${d.sammenlignet_med ? " mot " + esc(d.sammenlignet_med) : ""}</span></div>
+    <div class="panel stack${kildeGammel(["short"]) ? " foreldet" : ""}"><div class="spread"><h2>Dine selskaper</h2><span class="muted tnum" style="font-size:13px">register ${esc(d.date)}${d.sammenlignet_med ? " mot " + esc(d.sammenlignet_med) : ""}</span></div><div>${kildeLinje(["short"])}</div>
       ${mine.length ? `<div class="notes">${mine.map(shortRad).join("")}</div>` : `<p class="muted">Ingen av selskapene dine står i registeret. Terskelen er 0,5 prosent, så det betyr ikke at ingen shorter dem.</p>`}</div>
     ${opp.length ? `<div class="panel stack"><h2>Økte mest</h2><div class="notes">${opp.map(shortRad).join("")}</div></div>` : ""}
     ${ned.length ? `<div class="panel stack"><h2>Falt mest</h2><div class="notes">${ned.map(shortRad).join("")}</div></div>` : ""}
@@ -4029,7 +4257,17 @@ function dueCount(deck){ const ready = deck === "geo" ? S.geo : deck === "own" ?
 function buildSession(deck){
   const {due, fresh} = queues(deck), q = []; let i = 0, j = 0;
   while (i < due.length || j < fresh.length) { if (i < due.length) q.push(due[i++]); if (i < due.length) q.push(due[i++]); if (j < fresh.length) q.push(fresh[j++]); }
-  S.session = {deck, q, flipped:false, done:0, again:0};
+  S.session = {deck, q: deck === "geo" ? flettGeo(q) : q, flipped:false, done:0, again:0};
+}
+/* Tiltak 11: interleaving. Land fra samme region (lett å forveksle) kommer etter hverandre i økta, og korttypene
+   (flagg, kart, hovedstad) veksler innenfor regionen. Søskensperren gjelder fortsatt, og FSRS-planen endres ikke, bare rekkefølgen. */
+function flettGeo(q){
+  const region = id => ((geoById(id.split(":")[1]) || {}).tags || ["?"])[0], grupper = new Map();
+  for (const id of q) { const r = region(id); if (!grupper.has(r)) grupper.set(r, []); grupper.get(r).push(id); }
+  const ut = [];
+  for (const g of grupper.values()) { const per = new Map(); for (const id of g) { const t = id.split(":")[0]; if (!per.has(t)) per.set(t, []); per.get(t).push(id); }
+    const typer = [...per.values()]; while (typer.some(t => t.length)) for (const t of typer) if (t.length) ut.push(t.shift()); }
+  return ut;
 }
 const geoById = id => S.geo.find(c => c.id === id);
 const histById = id => S.hist.find(c => c.id === id);
@@ -4157,9 +4395,9 @@ function learnDeck(deck){
   if (S.showSettings === deck) return deckSettings(deck, set);
   const ses = S.session && S.session.deck === deck ? S.session : null;
   if (!ses || !ses.q.length) {
-    const due = dueCount(deck), streak = streakDays(d.stats);
+    const due = dueCount(deck), av14 = avSiste14(Object.keys(d.stats || {}).filter(k => (d.stats[k]?.n || 0) > 0));
     return `<div class="panel stack"><div class="spread"><h2>${DECKS[deck].name}</h2><button class="btn small ghost" id="decksetopen">Innstillinger</button></div>
-      <div class="qstats"><div><b>${due}</b>i dag</div><div><b>${seen}</b>av ${all.length} sett</div><div><b>${mature}</b>modne (21+ d)</div><div><b>${streak}</b>dager på rad</div></div>
+      <div class="qstats"><div><b>${due}</b>i dag</div><div><b>${seen}</b>av ${all.length} sett</div><div><b>${mature}</b>modne (21+ d)</div><div><b>${av14}</b>av siste 14 dager</div></div>
       <div class="progress" aria-hidden="true"><i style="width:${all.length ? (seen/all.length*100).toFixed(1) : 0}%"></i></div>
       ${due ? `<div><button class="btn primary" id="startdeck">Start repetisjon</button></div>` : all.length ? `<p class="muted">Ferdig for i dag. Nye kort kommer i morgen (${set.newPerDay} per dag).</p>` : `<p class="muted">Ingen kort ennå. Lag de første under.</p>`}
       ${st.n ? `<p class="muted" style="font-size:13px">I dag: ${st.n} repetisjoner, ${Math.round(st.ok / st.n * 100)} % riktig.</p>` : ""}
@@ -4330,7 +4568,7 @@ function gLog(){
       <button class="btn small ghost" data-bpmstep="-5">−5</button><button class="btn small ghost" data-bpmstep="5">+5</button>
       <div class="seg" role="group" aria-label="Taktart">${[3,4,6].map(n => `<button type="button" data-perbar="${n}" aria-pressed="${MET.perBar===n}">${n}/4</button>`).join("")}</div></div>
   </div>
-  <div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="tile" style="cursor:default"><span class="big tnum">${mins}</span><span class="lab">min siste 7 d</span></div><div class="tile" style="cursor:default"><span class="big tnum">${streak}</span><span class="lab">dager på rad</span></div><div class="tile" style="cursor:default"><span class="big tnum">${log.length}</span><span class="lab">økter totalt</span></div></div>
+  <div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="tile" style="cursor:default"><span class="big tnum">${mins}</span><span class="lab">min siste 7 d</span></div><div class="tile" style="cursor:default"><span class="big tnum">${avSiste14([...days])}</span><span class="lab">av siste 14 dager</span></div><div class="tile" style="cursor:default"><span class="big tnum">${log.length}</span><span class="lab">økter totalt</span></div></div>
   <form id="glogform" class="panel stack"><h2>Logg en økt</h2>
     <label class="lbl" for="g-item">Øvelse eller låt<select id="g-item" class="txt">${items.length ? items.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("") : `<option value="">Legg til en øvelse først</option>`}</select></label>
     <div class="row"><label class="lbl" for="g-min" style="flex:1">Minutter<input id="g-min" class="txt" type="number" min="1" max="600" value="20"></label><label class="lbl" for="g-bpm" style="flex:1">Tempo (BPM)<input id="g-bpm" class="txt" type="number" min="20" max="300" value="${MET.bpm}"></label></div>
@@ -5490,6 +5728,8 @@ document.addEventListener("click", async e => {
   const pz = t.closest("[data-pause]"); if (pz) { byttPause(pz.dataset.pause); return true; }
   const ta = t.closest("[data-ta]"); if (ta) { S.taAapen = S.taAapen === ta.dataset.ta ? null : ta.dataset.ta; render(); return true; }
   const tf = t.closest("[data-tatf]"); if (tf) { S.taTf = tf.dataset.tatf; render(); return true; }
+  const gjb = t.closest("[data-gj]"); if (gjb) { await gjKlikk(gjb.dataset.gj); return true; }
+  const tsort = t.closest("[data-tasort]"); if (tsort) { S.taSort = tsort.dataset.tasort; store.set("mp.tasort", S.taSort); render(); return true; }
   const fo = t.closest("[data-fristok]"); if (fo) { fristOk(fo.dataset.fristok); return true; }
   const kp = t.closest("[data-kopier]"); if (kp) { try { navigator.clipboard.writeText(kp.dataset.kopier).then(() => toast("Kopiert"), () => toast("Kunne ikke kopiere")); } catch { toast("Kunne ikke kopiere"); } return true; }
   const fy = t.closest("[data-fyll]"); if (fy) { const ta = $("#" + fy.dataset.fyll); if (ta && !ta.value.trim()) { ta.value = fy.dataset.tekst; ta.dispatchEvent(new Event("input", {bubbles: true})); } fy.remove(); return true; }
@@ -5717,7 +5957,7 @@ function loadLearnDoc(path, key, def){
 async function boot(){
   // Settes før første tegning: ellers viser visningene «ikke tilgjengelig» mens appen kobler til.
   S.kobler = !!window.claude?.use;
-  const h = (location.hash || "").slice(1); S.gSub = store.get("mp.gsub") || "fb"; S.finSub = store.get("mp.fsub") || "ta"; S.hSub = store.get("mp.hsub") || "studier"; S.ukeSub = store.get("mp.ukesub") || "debrief"; S.mSub = store.get("mp.msub") || "status"; S.bSub = store.get("mp.bsub") || "oversikt"; S.retSub = store.get("mp.retsub") || "ark"; try { S.per = JSON.parse(store.get("mp.per") || "{}") || {}; } catch { S.per = {}; } S.vkSub = store.get("mp.vksub") || "trading"; S.rapSub = store.get("mp.rapsub") || "uke"; S.scTab = store.get("mp.sctab") || "vekst"; S.akTab = store.get("mp.aktab") || "minervini"; for (const [k, n] of [["shopSel", "mp.shopsel"], ["shopPort", "mp.shopport"], ["shopDone", "mp.shopdone"]]) { try { S[k] = JSON.parse(store.get(n) || "null") || (k === "shopPort" ? {} : []); } catch { S[k] = k === "shopPort" ? {} : []; } } { let ms = null; try { ms = JSON.parse(store.get("mp.masort") || "null"); } catch {} S.maSort = ms && MA_SORTS[ms.k] && (ms.dir === 1 || ms.dir === -1) ? ms : {k: "q", dir: -1}; }
+  const h = (location.hash || "").slice(1); S.gSub = store.get("mp.gsub") || "fb"; S.finSub = store.get("mp.fsub") || "ta"; S.hSub = store.get("mp.hsub") || "studier"; S.ukeSub = store.get("mp.ukesub") || "debrief"; S.mSub = store.get("mp.msub") || "status"; S.bSub = store.get("mp.bsub") || "oversikt"; S.retSub = store.get("mp.retsub") || "ark"; try { S.per = JSON.parse(store.get("mp.per") || "{}") || {}; } catch { S.per = {}; } S.vkSub = store.get("mp.vksub") || "trading"; S.rapSub = store.get("mp.rapsub") || "uke"; S.taSort = store.get("mp.tasort") || "tilstand"; S.scTab = store.get("mp.sctab") || "vekst"; S.akTab = store.get("mp.aktab") || "minervini"; for (const [k, n] of [["shopSel", "mp.shopsel"], ["shopPort", "mp.shopport"], ["shopDone", "mp.shopdone"]]) { try { S[k] = JSON.parse(store.get(n) || "null") || (k === "shopPort" ? {} : []); } catch { S[k] = k === "shopPort" ? {} : []; } } { let ms = null; try { ms = JSON.parse(store.get("mp.masort") || "null"); } catch {} S.maSort = ms && MA_SORTS[ms.k] && (ms.dir === 1 || ms.dir === -1) ? ms : {k: "q", dir: -1}; }
   go(VIEWS.includes(h) || ALIAS[h] ? h : (store.get("mp.view") || "idag"));
   loadGeo(); loadHist();
   const offline = () => { S.kobler = false; ["geo","hist","own","vg3"].forEach(k => { S.L[k] = {s:{}, settings: defaultSettings(k), stats:{}}; S.Lloaded[k] = true; }); render(); };
