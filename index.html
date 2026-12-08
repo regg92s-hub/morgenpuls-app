@@ -1152,11 +1152,12 @@ function varselPanelGammel(){
     <p class="muted" style="font-size:13px;margin-top:8px">Denne enheten eller nettleseren støtter ikke push. På iPhone må du først legge appen til på Hjem-skjermen, så virker varsler derfra.</p></details>`;
   const seks = inn.seksjoner || {};
   const bryter = (k, l) => `<label class="lbl" style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" class="ncheck" data-vseks="${k}" ${seks[k] !== false ? "checked" : ""}><span>${l}</span></label>`;
-  return `<details class="panel"${abonnert ? "" : ""}><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel ${abonnert && pa ? "· på" : ""}</summary>
+  return `<details class="panel"${abonnert ? "" : " open"}><summary class="eyebrow" style="cursor:pointer;list-style:revert">Varsel ${abonnert && pa ? "· på" : "· ikke koblet til"}</summary>
     <div class="stack" style="margin-top:10px">
       <p class="muted" style="font-size:13px">Push rett til denne appen: dagsvarsler, TA-varsler, kontrollen og feil i kjøringene. Trykk knappen under på telefonen og godta varsler i Chrome. ${!S.vapidPub ? "<b>Mangler oppsett:</b> nøkkelen er ikke lagt inn i repoet ennå." : ""}</p>
       ${perm !== "granted" || !abonnert
-        ? `<div><button class="btn primary small" id="varselpa" ${!S.vapidPub || S.varselBusy ? "disabled" : ""}>${S.varselBusy ? "Kobler til…" : "Slå på varsel på denne enheten"}</button>
+        ? `${S.vapidPriv ? "" : `<ol style="margin:0;padding-left:20px;font-size:14px"><li>Har du ikke lagt den private nøkkelen inn i GitHub som <code>VAPID_PRIVATE_KEY</code>, eller har du mistet den: <button class="btn small" id="lagvapid">Lag nytt nøkkelpar</button> og følg stegene som kommer opp.</li><li>Trykk knappen under og velg Tillat.</li></ol>`}
+           <div><button class="btn primary small" id="varselpa" ${!S.vapidPub || S.varselBusy ? "disabled" : ""}>${S.varselBusy ? "Kobler til…" : "Slå på varsel på denne enheten"}</button>
            ${perm === "denied" ? `<p class="warn" style="font-size:13px">Varsler er blokkert i nettleserinnstillingene. Skru dem på der først.</p>` : ""}</div>`
         : `<div class="row" style="align-items:center"><span class="pill ok">På på denne enheten</span><button class="btn small ghost" id="varseltest">Send en test</button><button class="btn small ghost" id="varselav2">Koble fra enheten</button></div>`}
       <label class="lbl" style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" class="ncheck" id="varselbryter" ${pa ? "checked" : ""}><span>Varsler er aktivert</span></label>
