@@ -844,10 +844,15 @@ details.seksjon:not([open])>summary h2{font-size:17px}
     const st = docVal("system/status") || {};
     const kilder = Object.entries(st).filter(([k, v]) => v && typeof v === "object" && v.sist)
       .sort((a, b) => a[0].localeCompare(b[0]));
-    const navn = { "36ma": "36MA-status", pubmed: "PubMed", meldinger: "Selskapsmeldinger", arkiv: "Ukentlig arkiv", morgen: "Morgenkjøring" };
+    const navn = { "36ma": "36MA-status", pubmed: "PubMed", meldinger: "Selskapsmeldinger", arkiv: "Ukentlig arkiv", morgen: "Morgenkjøring (AI)", ukeskjoring: "Ukeskjøring (AI)", trading: "Trading fra PC" };
+    // Slått av med vilje: vises grått med forklaring, ikke som et avvik.
+    const av = { morgen: "Slått av 05.12.2026. Feeden lages i kode av Henting hver natt og morgen.", trading: "På pause. PC-oppgaven er stoppet, tallene står fra 05.12." };
+    // Ukentlige spor er ikke gamle før det har gått mer enn en uke.
+    const maksTimer = { arkiv: 8 * 24, ukeskjoring: 8 * 24 };
     const d = dager(10);
     const rader = kilder.map(([k, v]) => {
-      const gml = Date.now() - new Date(v.sist) > 36 * 3600e3;
+      if (av[k]) return `<tr><td><span class="muted">av</span> ${esc(navn[k] || k)}</td><td class="t">${esc(fmt(v.sist))}</td><td class="muted">${esc(av[k])}</td></tr>`;
+      const gml = Date.now() - new Date(v.sist) > (maksTimer[k] || 36) * 3600e3;
       return `<tr><td>${prikk(v.status === "ok" ? (gml ? null : true) : false)} ${esc(navn[k] || k)}</td>
         <td class="t">${esc(fmt(v.sist))}</td><td class="muted">${esc(v.note || "")}</td></tr>`;
     }).join("") || `<tr><td colspan="3" class="muted">Ingen kjøringer har meldt fra ennå.</td></tr>`;
