@@ -1199,7 +1199,7 @@ function varselPanelGammel(){
       <div class="stack" style="gap:4px"><span class="muted" style="font-size:13px">Hva varselet kan nevne</span>
         ${bryter("helse", "Kroppen og dagens studie")}${bryter("trading", "Selskapsmeldinger og stoppregler")}${bryter("marked", "Markedet")}${bryter("uke", "Ukejournal fredag og søndag kveld")}${bryter("retning", "Retning: Koe-dagen, fredagsblokk, arket og kvartal")}</div>
       <div><button class="btn small primary" id="varsellagre">Lagre innstillinger</button></div>
-      <p class="muted" style="font-size:12px">Tiden er tidligste tidspunkt. Morgenvarselet venter på nattens tall og kommer senest 11:30, som regel mellom 07:30 og 09. TA-skift sendes ikke, de står under «Nytt» på I dag.${S.varselSendt?.morgen ? ` Sist sendt: morgen ${esc(kortDato(S.varselSendt.morgen))}${S.varselSendt.kveld ? ", kveld " + esc(kortDato(S.varselSendt.kveld)) : ""}.` : ""}</p>
+      <p class="muted" style="font-size:12px">Tiden er tidligste tidspunkt. Morgenvarselet venter på nattens tall og kommer senest 12:00, som regel mellom 07:30 og 09. TA-skift sendes ikke, de står under «Nytt» på I dag.${S.varselSendt?.morgen ? ` Sist sendt: morgen ${esc(kortDato(S.varselSendt.morgen))}${S.varselSendt.kveld ? ", kveld " + esc(kortDato(S.varselSendt.kveld)) : ""}.` : ""}</p>
     </div></details>`;
 }
 async function varselSlaaPaa(){
